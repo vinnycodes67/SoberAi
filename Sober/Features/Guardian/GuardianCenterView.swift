@@ -406,6 +406,21 @@ struct GuardianCenterView: View {
       }
     }
 
+    if let warning = model.guardianRelationship?.expiryWarning {
+      SoberCard {
+        VStack(alignment: .leading, spacing: 8) {
+          Label("Guardian connection expires soon", systemImage: "calendar.badge.exclamationmark")
+            .font(.headline)
+            .foregroundStyle(Palette.warning)
+          Text(expiryWarningDetail(warning))
+            .font(.subheadline)
+            .foregroundStyle(Palette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .accessibilityElement(children: .combine)
+    }
+
     if model.guardianRelationshipIsActive {
       checkInSection(session)
     }
@@ -467,6 +482,14 @@ struct GuardianCenterView: View {
     return session.role == .person
       ? "This invite can be used once. It expires after 24 hours."
       : "Checking the relationship status."
+  }
+
+  private func expiryWarningDetail(_ warning: GuardianRelationshipExpiryWarning) -> String {
+    let expiration = warning.expirationDate?.formatted(
+      date: .abbreviated,
+      time: .shortened
+    ) ?? "the date shown in relationship status"
+    return "This connection expires \(expiration). Both people will need a new invite; it will not renew automatically."
   }
 
   private func personAlertText(_ alert: GuardianAlertSnapshot) -> String {
