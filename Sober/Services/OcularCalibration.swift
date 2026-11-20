@@ -29,6 +29,9 @@ struct OcularCalibration: Equatable, Sendable {
   /// The stimulus field in screen points, which turns a target's 0-1 position
   /// into a place on the display. Nil when the view could not supply it.
   var field: CGRect?
+  /// The display's density, which turns screen points into millimetres and so
+  /// into degrees. Nil when the display could not be read.
+  var pointsPerMillimetre: Double? = nil
 }
 
 /// Fits `OcularCalibration` from the calibration step's samples.
@@ -137,7 +140,8 @@ enum OcularCalibrationFitter {
         eyeInHeadPoints: eyeInHeadPoints.keys.sorted()
           .filter { map == nil || indices.contains($0) }
           .compactMap { eyeInHeadPoints[$0] },
-        field: field)
+        field: field,
+        pointsPerMillimetre: display?.pointsPerMillimetre)
     }
 
     guard let field, let display, field.width > 0, field.height > 0,

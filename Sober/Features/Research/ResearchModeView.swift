@@ -23,6 +23,7 @@ struct ResearchModeView: View {
           baselineCard
           captureBenchmarkCard
           eyeMeasuresCard
+          calibratedGazeCard
           contextCard
           dataCard
 
@@ -233,6 +234,58 @@ struct ResearchModeView: View {
     }
   }
 
+  /// Pursuit and fixation on calibrated, head-free gaze, with smoothness
+  /// risk v1 beside v2 (HANDOFF 2.6b). v2 is recorded only.
+  private var calibratedGazeCard: some View {
+    SoberCard {
+      VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Calibrated gaze (latest capture)")
+            .font(DSFont.headline)
+          Text(
+            "Engineering measures from calibrated gaze on the screen, in degrees. Recorded for research. The result uses smoothness risk v1 only; v2 and its weights are untested guesses."
+          )
+          .font(DSFont.footnote)
+          .foregroundStyle(Palette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+
+        if let summary = latestEyeSummary {
+          benchmarkRow("Smoothness risk v1 (used in the result)", ratio(summary.smoothnessRisk))
+          benchmarkRow(
+            "Smoothness risk v2 (recorded only)", ratio(summary.detailed?.calibratedGaze?.smoothnessRiskV2))
+          if let gaze = summary.detailed?.calibratedGaze {
+            benchmarkRow("Viewing distance used", centimetres(gaze.viewingDistanceMetres))
+            benchmarkRow("Fixation area (BCEA)", squareDegrees(gaze.fixation?.bceaSquareDegrees))
+            benchmarkRow("Saccades during fixation", perSecond(gaze.fixation?.intrusiveSaccadesPerSecond))
+            if summary.protocolVariant == .full {
+              calibratedPursuitRows("Side to side", gaze.horizontalPursuit)
+              calibratedPursuitRows("Up and down", gaze.verticalPursuit)
+            }
+          } else {
+            Text("Not measured: this capture had no calibration that met its quality bar.")
+              .font(DSFont.footnote)
+              .foregroundStyle(Palette.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        } else {
+          Text("No eye-task capture has recorded these yet.")
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func calibratedPursuitRows(_ name: String, _ pursuit: OcularCalibratedPursuitMetrics?) -> some View {
+    benchmarkRow("\(name) gain", ratio(pursuit?.gain))
+    benchmarkRow("\(name) lag", milliseconds(pursuit?.lagMilliseconds))
+    benchmarkRow("\(name) position error (RMS)", degrees(pursuit?.positionErrorRMSDegrees))
+    benchmarkRow("\(name) catch-up saccades", perSecond(pursuit?.catchUpSaccadesPerSecond))
+    benchmarkRow("\(name) time in smooth pursuit", percent(pursuit?.smoothPursuitFraction))
+  }
+
   @ViewBuilder
   private func pursuitRows(_ name: String, _ coverage: Double?, _ pursuit: OcularPursuitMetrics?) -> some View {
     benchmarkRow("\(name) coverage", percent(coverage))
@@ -242,11 +295,21 @@ struct ResearchModeView: View {
     benchmarkRow("\(name) catch-up saccades", count(pursuit?.catchUpSaccadeCount))
   }
 
-  private var latestEyeMeasures: OcularDetailedMetrics? {
+  private var latestEyeMeasures: OcularDetailedMetrics? { latestEyeSummary?.detailed }
+
+  private var latestEyeSummary: GazeCaptureSummary? {
     model.researchSessions
       .filter { $0.ocularSummary?.detailed != nil }
       .max { $0.startedAt < $1.startedAt }?
-      .ocularSummary?.detailed
+      .ocularSummary
+  }
+
+  private func squareDegrees(_ value: Double?) -> String {
+    value.map { String(format: "%.2f deg²", $0) } ?? "Not measured"
+  }
+
+  private func perSecond(_ value: Double?) -> String {
+    value.map { String(format: "%.1f per s", $0) } ?? "Not measured"
   }
 
   private func percent(_ value: Double?) -> String {

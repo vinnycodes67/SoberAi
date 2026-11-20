@@ -61,6 +61,71 @@ struct OcularDetailedMetrics: Codable, Equatable, Sendable {
   /// Quality of the follow-the-dot calibration run before this capture. Nil
   /// for captures recorded before calibration existed or started without one.
   var calibration: OcularCalibrationMetrics? = nil
+  /// Pursuit and fixation measured again on calibrated, head-free gaze in
+  /// degrees, with `smoothnessRiskV2`. Recorded only. Nil unless calibration
+  /// met its quality bar, and for captures recorded before it existed.
+  var calibratedGaze: OcularCalibratedGazeMetrics? = nil
+}
+
+/// Engineering measures on calibrated, head-free gaze (HANDOFF 2.6b).
+///
+/// Gaze here is where the eyes' rays met the screen (`ScreenGazeGeometry`),
+/// passed through the capture's follow-the-dot calibration map and turned
+/// into degrees of visual angle at the capture's median viewing distance.
+/// The dot's position goes through the same conversion, so gain and position
+/// error are in real units rather than a correlation.
+///
+/// Shadow mode: nothing here feeds `smoothnessRisk`, `ScreeningEngine` or a
+/// baseline. Every measure is nil rather than a guess when its phase had too
+/// little usable gaze.
+struct OcularCalibratedGazeMetrics: Codable, Equatable, Sendable {
+  /// Bumped when a definition or threshold in this block changes.
+  static let currentVersion = 1
+
+  var version: Int
+  /// Protocol samples with usable calibrated gaze.
+  var sampleCount: Int
+  /// The distance every angle in this block was computed at.
+  var viewingDistanceMetres: Double
+  var fixation: OcularCalibratedFixationMetrics?
+  var horizontalPursuit: OcularCalibratedPursuitMetrics?
+  var verticalPursuit: OcularCalibratedPursuitMetrics?
+  /// 0 to 1, higher is less smooth. Recorded beside `smoothnessRisk` (v1) and
+  /// never scored; its weights are engineering guesses
+  /// (`OcularSmoothnessRiskV2`). Nil when any measure it needs is missing.
+  var smoothnessRiskV2: Double?
+}
+
+struct OcularCalibratedFixationMetrics: Codable, Equatable, Sendable {
+  /// Usable-gaze time over the phase's scheduled time.
+  var coverage: Double
+  /// Bivariate contour ellipse area holding 68% of gaze points, square degrees.
+  var bceaSquareDegrees: Double?
+  /// Root-mean-square distance of gaze from its mean, degrees.
+  var dispersionRMSDegrees: Double?
+  /// Saccades while the target held still.
+  var intrusiveSaccadeCount: Int
+  var intrusiveSaccadesPerSecond: Double?
+}
+
+struct OcularCalibratedPursuitMetrics: Codable, Equatable, Sendable {
+  var coverage: Double
+  /// Eye velocity over target velocity along the pursuit axis, saccades
+  /// removed, with the target shifted by `lagMilliseconds`. 1 keeps up.
+  var gain: Double?
+  /// Delay that best aligns gaze with the target, by cross-correlation.
+  /// Positive means the eyes trail the target.
+  var lagMilliseconds: Double?
+  /// RMS distance between gaze and the lag-shifted target along the pursuit
+  /// axis, degrees. Saccades are left in: they are how the eye gets back.
+  var positionErrorRMSDegrees: Double?
+  /// Standard deviation of the target along the pursuit axis, degrees: what
+  /// the position error of someone who never followed would be.
+  var targetSpreadDegrees: Double?
+  var catchUpSaccadeCount: Int
+  var catchUpSaccadesPerSecond: Double?
+  /// Share of judged time spent moving with the target and not in a saccade.
+  var smoothPursuitFraction: Double?
 }
 
 /// How well the follow-the-dot calibration fitted (`OcularCalibrationFitter`).

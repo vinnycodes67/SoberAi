@@ -51,6 +51,7 @@ Use a Face ID iPhone, with the internal build for the model items.
 | 1.13 | Calibration quality bar, `OcularCalibrationFitter.maximumResidualDegrees` = 1.0° (internal build) | Run the eye task five times, following each of the five calibration dots carefully. On the Research screen note "Calibration points used", "Calibration residual (RMS)" and "Calibration met its quality bar" each time. Then run once staring at the centre throughout (must **not** meet the bar and must show the grey line "Keep your head still and follow the dot with your eyes."), and once skipping one corner (should read 4 of 5 and still meet the bar). | If careful runs do not meet the bar, record the residuals before changing anything: someone who never follows scores about 2.7° at 40 cm and about 1.8° at 60 cm, so a bar much above 1° cannot tell the two apart. If real residuals sit near 1°, the pattern is too small for this bar and that is the finding |
 | 1.14 | Calibration timing, `OcularCalibrationSchedule` (1.0 s a point, last 0.6 s scored) | On careful runs "Calibration points used" should be 5 of 5. Watch the first dot: the camera starts when you press Begin, so its unscored 0.4 s also has to cover the camera finding your face. | If the first point is regularly lost, the camera start is eating it: lengthen the lead-in rather than the scored window, and re-state the task length (see 2.6) |
 | 1.15 | Calibration to protocol hand-over, `OcularTaskView.start` | After the fifth dot the protocol starts with a restarted capture, exactly as it did before calibration existed. Check the preview does not visibly freeze for long, that the centre dot is steady by the time you look at it, and that the 3 s recovery screen does not appear on a good run. | Record how long the face takes to come back. Keeping the session running across the hand-over would remove the gap, but it changes how the first frames of the scored protocol are captured, so decide it with real numbers |
+| 1.16 | Calibrated pursuit and fixation measures and `smoothnessRiskV2`, `OcularCalibratedGazeAnalyzer.swift` (internal build, recorded only) | Needs 1.11 and 1.13 right first. Run the eye task three ways and note the "Calibrated gaze (latest capture)" card each time: (a) following the dot smoothly: gain should be near 1, time in smooth pursuit high, catch-up saccades near 0 per s; (b) following in deliberate jumps: catch-up saccades should rise and time in smooth pursuit fall; (c) staring at the centre: calibration fails, so the card must say "Not measured", never show numbers. | If (a) shows many catch-up saccades or saccades during fixation, the camera's frame noise is being read as saccades: record the numbers and see 1.17 before touching a weight. Every weight in `OcularSmoothnessRiskV2` is a guess; do not tune one on fewer than a few dozen real captures |
 
 ## 2. Not built (open work, in priority order)
 
@@ -198,6 +199,51 @@ Use a Face ID iPhone, with the internal build for the model items.
     corners first and centre last (1.14).
   - The stimulus field is taken to stay where it was when Begin was pressed.
     Scrolling the screen during the task moves the dots and is not detected.
+- **2.6b Pursuit and fixation on calibrated gaze, `smoothnessRiskV2`.**
+  *Built 2026-11-20, recorded and shown but never scored.* When a capture's
+  calibration (2.6) met its bar, `OcularCalibratedGazeAnalyzer.swift` maps
+  the head-free screen gaze (2.5b) through it and converts gaze and dot to
+  degrees at the capture's median viewing distance. Per pursuit phase it
+  records gain (eye velocity regressed on target velocity, saccades
+  removed), lag (cross-correlation peak), RMS position error after the lag
+  is taken out, catch-up saccades per second and the share of judged time in
+  smooth pursuit; for fixation, BCEA and saccades per second. They combine
+  into `smoothnessRiskV2` (`OcularSmoothnessRiskV2`), stored in
+  `OcularDetailedMetrics.calibratedGaze` beside v1, shown as v1 against v2
+  on the Research screen and carried in the research JSON export. Nothing
+  reads it: `smoothnessRisk`, `ScreeningEngine` and baselines are unchanged
+  (`testV2NeverReachesTheScore`). With no calibration that met its bar the
+  whole block is nil, and v2 is nil when any measure it needs is missing.
+  The block has its own version (`OcularCalibratedGazeMetrics.currentVersion`
+  = 1); `OcularDetailedMetrics.currentVersion` is unchanged because no older
+  measure changed. Tests: `CalibratedGazeMetricsTests`
+  (`testAPerfectFollowerHasUnitGainNoLagAndNoRisk`,
+  `testASteadyLagIsPenalisedByV1AndNotByV2`,
+  `testALowGainFollowerLooksPerfectToV1AndIsFlaggedByV2`,
+  `testStepwisePursuitHasAHighCatchUpRate`, and fixation, head movement, a
+  real fitted calibration, viewing distance, missing inputs, shadow mode,
+  storage and export, random followers). **Needs a Face ID iPhone:** 1.16.
+
+  **Found on synthetic gaze:** with the fixed 30 deg/s saccade threshold, a
+  perfect follower's v2 stays under 0.02 up to 0.1° of frame noise, reaches
+  about 0.18 at 0.2° and 0.5 at 0.3°, because noise is read as saccades.
+  Real ARKit frame noise is not known. 2.6c measures it.
+
+  **Still guesses** (all of them; none fitted to a person):
+  - `OcularSmoothnessRiskV2` weights: fixation 0.2, each pursuit axis 0.4;
+    within fixation BCEA 0.5 and saccade rate 0.5; within pursuit gain 0.35,
+    smooth-pursuit share 0.25, catch-up rate 0.25, position error 0.15.
+  - Its ceilings: BCEA 2.0 deg², 1 fixation saccade per second, gain 0.5
+    from 1, 3 catch-up saccades per second, position error equal to the
+    dot's own spread.
+  - Lag carries no weight at all.
+  - Pursuit windows: 0.2 s, at least 4 samples spanning 60%; only windows
+    where the dot moves at least half its fastest are judged; "smooth" means
+    at least half the dot's speed in its direction with no saccade.
+  - Reduced Motion's v2 is fixation alone and is not comparable with the
+    full protocol's.
+  - A saccade to the pursuit start later than 0.4 s after the phase begins
+    is counted as a catch-up saccade.
 - **2.7 Outlier sessions.** Ineligible sessions are excluded, but there's no
   statistical outlier rule and no allowance for people improving with
   practice over their first sessions.

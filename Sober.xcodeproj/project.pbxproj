@@ -18,6 +18,7 @@
 		08086A6A9219E53D8047428A /* CurfewSelectionCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC6D05A1487CC39BD2D5CC /* CurfewSelectionCodec.swift */; };
 		092613CE68A629FD50B957BA /* ScreenGazeGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6702A6B4AD587D853D172E3 /* ScreenGazeGeometryTests.swift */; };
 		0A73DCDA18F4DBDE47491D2B /* SoberApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8648A1BF4A54BDA96FE775 /* SoberApp.swift */; };
+		0B04522FAB6CD36AD3A45D7C /* CalibratedGazeMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A5CBFA36F7564C54712B91 /* CalibratedGazeMetricsTests.swift */; };
 		0B54C4F2DB0A6FA7AFD8E75A /* CircleMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCE2721A98BF446D4AA3A2 /* CircleMapView.swift */; };
 		0E534F84BD34F6C553810602 /* PupilCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8AF2DEAAA3D84F733B67DC9 /* PupilCaptureService.swift */; };
 		10634B3E420A312DE47D26F8 /* CurfewHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8827D89E62B14AB79DCF2E6 /* CurfewHost.swift */; };
@@ -26,6 +27,7 @@
 		15A4037EBDCE254D6277C6A5 /* CurfewShieldPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C0EBE63087DAF33781E79A /* CurfewShieldPalette.swift */; };
 		15BB1FE2A7A259D81112EBEC /* PermissionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC092ACD54BAE55BF8380675 /* PermissionStore.swift */; };
 		165C267256A7800A47A7B2A0 /* ReviewerPathUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073988A5B67D68A322D05A27 /* ReviewerPathUITests.swift */; };
+		1712E35FDE249D7B4A38FD4A /* OcularCalibratedGazeAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E339FC13010B56C21D2FC93 /* OcularCalibratedGazeAnalyzer.swift */; };
 		173D09AAEE48F9DF2DF669DE /* CurfewSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD210ADE2BCFF17B6B3F7A1 /* CurfewSharedStore.swift */; };
 		1A71C37E89A77CAE14E2F97E /* ScreeningFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20F48F19933BD649B2BB3A9 /* ScreeningFlowView.swift */; };
 		1AFCCB51D646146AA3604D52 /* CurfewShieldController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33F040E2EE41A9C372F4DC57 /* CurfewShieldController.swift */; };
@@ -281,6 +283,7 @@
 		F47B4525EB2D96CA0EFA1FE5 /* DSFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD3BB909477CDDCBA26D6D3 /* DSFont.swift */; };
 		F47F42240CD0D3CF947DCA4A /* CheckHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CEE37C8964AF05459CDA9F /* CheckHistoryStore.swift */; };
 		F484B3BF63DC3E3462E2D447 /* DSIntegratedHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45F75C0251A2017B9471DC9 /* DSIntegratedHomeScreen.swift */; };
+		F4B9F86397DB333595812EBA /* OcularCalibratedGazeAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E339FC13010B56C21D2FC93 /* OcularCalibratedGazeAnalyzer.swift */; };
 		F711B90B52AC65B1474A2205 /* GuardianCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF48AFF2B048115E6939DAEC /* GuardianCenterView.swift */; };
 		F8444455D17AB8F8D133B0A4 /* CurfewNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB5A29F335D26E6E7743EBF /* CurfewNotifications.swift */; };
 		F97EB6201A4427AAD0CA8F3C /* Satoshi-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 93A7EBEB5D05FF9B5F5E4736 /* Satoshi-LICENSE.txt */; };
@@ -367,6 +370,7 @@
 		0B77BB710C5315F758F0D499 /* ResearchModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchModeView.swift; sourceTree = "<group>"; };
 		0CB1DFA41473EA81118E1229 /* FaceCameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceCameraPreview.swift; sourceTree = "<group>"; };
 		0D4EFB64D5978D23D9115123 /* CurfewCountdownViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewCountdownViews.swift; sourceTree = "<group>"; };
+		0E339FC13010B56C21D2FC93 /* OcularCalibratedGazeAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularCalibratedGazeAnalyzer.swift; sourceTree = "<group>"; };
 		0E8648A1BF4A54BDA96FE775 /* SoberApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoberApp.swift; sourceTree = "<group>"; };
 		0EE96CE49DB99AC3ADFD6934 /* GuardianContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardianContactTests.swift; sourceTree = "<group>"; };
 		11E7F42C433B3B4FFE41E1FD /* CaptureDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDiagnosticsTests.swift; sourceTree = "<group>"; };
@@ -497,6 +501,7 @@
 		DFCA8616F52D00B34DC76C73 /* BaselineProfileEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaselineProfileEngine.swift; sourceTree = "<group>"; };
 		E3314A34E9DD328C72F63E9B /* UITestLaunchConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestLaunchConfigurationTests.swift; sourceTree = "<group>"; };
 		E4FEFFB98D7564B843351EA3 /* OcularSignalAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularSignalAnalyzer.swift; sourceTree = "<group>"; };
+		E5A5CBFA36F7564C54712B91 /* CalibratedGazeMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibratedGazeMetricsTests.swift; sourceTree = "<group>"; };
 		E5D0277C1F1057B474837F2C /* Sober.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sober.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9BA80697DD7069CEE95350D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E9CEE37C8964AF05459CDA9F /* CheckHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckHistoryStore.swift; sourceTree = "<group>"; };
@@ -542,6 +547,7 @@
 			children = (
 				3ED59CDEE3F39A86D8F1627A /* AppModelTests.swift */,
 				0724AA465C66F138ACD59616 /* BaselineThresholdTests.swift */,
+				E5A5CBFA36F7564C54712B91 /* CalibratedGazeMetricsTests.swift */,
 				11E7F42C433B3B4FFE41E1FD /* CaptureDiagnosticsTests.swift */,
 				86D101846D1F1037EDA70FA3 /* CaptureInterruptionTests.swift */,
 				FD874E9D2DE2AB76C54C26BD /* CaptureMeasurementTests.swift */,
@@ -937,6 +943,7 @@
 				900C0EB485A259CFC3531C09 /* GuardianLiveLocationService.swift */,
 				37C9FB807BB29095D995C38A /* GuardianSessionStore.swift */,
 				CEFC16FCCBD46F044B569CE3 /* HeadPositionGuide.swift */,
+				0E339FC13010B56C21D2FC93 /* OcularCalibratedGazeAnalyzer.swift */,
 				6ABC59406A9E7315F90B8081 /* OcularCalibration.swift */,
 				D33E195D606510F743EE9D3A /* OcularDetailedAnalyzer.swift */,
 				E4FEFFB98D7564B843351EA3 /* OcularSignalAnalyzer.swift */,
@@ -1311,6 +1318,7 @@
 				519D1D4EC0B75FFC96D7979B /* HomeView.swift in Sources */,
 				DCB1000C5637C85C341E85E4 /* HowResultsWorkView.swift in Sources */,
 				618AEF43622793DB3C2938F0 /* InterruptedTaskView.swift in Sources */,
+				F4B9F86397DB333595812EBA /* OcularCalibratedGazeAnalyzer.swift in Sources */,
 				07B980D017C36E059131404D /* OcularCalibration.swift in Sources */,
 				9A4F613F54C538C8E4FB868A /* OcularDetailedAnalyzer.swift in Sources */,
 				8836DB79642BA4D09CC8E538 /* OcularDetailedMetrics.swift in Sources */,
@@ -1428,6 +1436,7 @@
 			files = (
 				E7609B38B6002DF84AA1C7F7 /* AppModelTests.swift in Sources */,
 				C0A9178F272AFDFD2B42D30B /* BaselineThresholdTests.swift in Sources */,
+				0B04522FAB6CD36AD3A45D7C /* CalibratedGazeMetricsTests.swift in Sources */,
 				AB7B8A71377C2905969A0AFF /* CaptureDiagnosticsTests.swift in Sources */,
 				67240BADA78CE3E0B391CEAE /* CaptureInterruptionTests.swift in Sources */,
 				336B185C3DF9004F2E0DA4F6 /* CaptureMeasurementTests.swift in Sources */,
@@ -1514,6 +1523,7 @@
 				906D837DEDF3AA3B6CCA5851 /* HomeView.swift in Sources */,
 				C95BB01E59852C259B9EB775 /* HowResultsWorkView.swift in Sources */,
 				E23A809C154FFA56F40F2171 /* InterruptedTaskView.swift in Sources */,
+				1712E35FDE249D7B4A38FD4A /* OcularCalibratedGazeAnalyzer.swift in Sources */,
 				9769DFD91191083584356CAB /* OcularCalibration.swift in Sources */,
 				861C9EA4A5F101F49833E717 /* OcularDetailedAnalyzer.swift in Sources */,
 				3C5851BF6A72CB283C9E70DE /* OcularDetailedMetrics.swift in Sources */,
