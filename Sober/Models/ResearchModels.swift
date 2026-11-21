@@ -503,6 +503,11 @@ struct ResearchSessionExportPayload: Codable, Equatable, Sendable {
   let schemaVersion: Int
   let exportedAt: Date
   let sessions: [ResearchSessionEnvelope]
+  #if INTERNAL_BUILD
+  /// Device QA results from this iPhone, when there are any. Internal builds
+  /// only; a public build has no such field and ignores the key.
+  var deviceQA: DeviceQAReport? = nil
+  #endif
 
   init(
     schemaVersion: Int = Self.currentSchemaVersion,

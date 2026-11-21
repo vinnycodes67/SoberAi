@@ -27,6 +27,7 @@ struct ResearchModeView: View {
           eyeMeasuresCard
           calibratedGazeCard
           lateralHoldCard
+          deviceQACard
           contextCard
           dataCard
 
@@ -279,6 +280,38 @@ struct ResearchModeView: View {
             .foregroundStyle(Palette.textSecondary)
         }
       }
+    }
+  }
+
+  /// The way into Device QA (HANDOFF 2.6e).
+  private var deviceQACard: some View {
+    SoberCard {
+      NavigationLink {
+        DeviceQAView()
+      } label: {
+        HStack(alignment: .center, spacing: 12) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Device QA")
+              .font(DSFont.headline)
+              .foregroundStyle(Palette.textPrimary)
+            Text(
+              "Walk the real-iPhone checks one step at a time, with live readouts. Results are saved on this iPhone and added to the export."
+            )
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.right")
+            .font(DSFont.footnoteStrong)
+            .foregroundStyle(Palette.textSecondary)
+            .accessibilityHidden(true)
+        }
+        .frame(minHeight: DSHit.minimum)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
     }
   }
 

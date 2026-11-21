@@ -141,6 +141,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   /// hold leaves no trace on it.
   private var publishedBeforeLateralHold:
     (quality: CaptureQualitySnapshot, status: FaceTrackingStatus, assessment: CaptureAssessment, sampleCount: Int)?
+  /// Device QA readout: how many faces ARKit is tracking. The capture itself
+  /// only ever needs to know whether that is more than one.
+  @Published private(set) var trackedFaceCount = 0
   #endif
   private var captureStartedAt: TimeInterval?
   private var recentHeadPositions: [SIMD3<Float>] = []
@@ -298,6 +301,29 @@ final class FaceTrackingService: NSObject, ObservableObject {
     lateralHoldStartedAt = nil
     lateralHoldCalibration = nil
     publishedBeforeLateralHold = nil
+  }
+
+  // MARK: - Device QA readout, internal builds only
+
+  /// Gaze noise over the newest `seconds` of the in-memory buffer, and the
+  /// saccade threshold it would set. Meaningful only while the person looks
+  /// at one point and holds still. Numbers out; nothing is kept.
+  func liveSteadyNoise(overLast seconds: Double = 2) -> OcularNoiseFloor? {
+    guard let newest = samples.last?.timestamp else { return nil }
+    let recent = samples.filter { $0.timestamp >= newest - seconds }
+    let labels = OcularDetailedAnalyzer.labels(for: recent)
+    var times: [Double] = []
+    var xs: [Double] = []
+    var ys: [Double] = []
+    for (sample, label) in zip(recent, labels) where label == .valid {
+      times.append(sample.timestamp)
+      xs.append((sample.leftGazeX + sample.rightGazeX) / 2)
+      ys.append((sample.leftGazeY + sample.rightGazeY) / 2)
+    }
+    return OcularDetailedAnalyzer.noiseFloor(
+      OcularDetailedAnalyzer.steadyNoise(
+        times: times, xs: xs, ys: ys, unitsToDegrees: OcularDetailedAnalyzer.degreesPerGazeUnit),
+      frameSeconds: OcularDetailedAnalyzer.median(OcularDetailedAnalyzer.positiveIntervals(recent)))
   }
   #endif
 
@@ -487,6 +513,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   ) {
     guard wantsSessionRunning else { return }
     let otherFacesInView = trackedFaceCount > 1
+    #if INTERNAL_BUILD
+    if self.trackedFaceCount != trackedFaceCount { self.trackedFaceCount = trackedFaceCount }
+    #endif
     telemetry.recordFace(
       tracked: face.isTracked, faceCount: trackedFaceCount,
       timestamp: timestamp, now: ProcessInfo.processInfo.systemUptime)

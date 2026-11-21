@@ -2,13 +2,26 @@ import XCTest
 
 @testable import Sober
 
-/// The lateral hold (exploratory) exists in internal builds only (HANDOFF
-/// 2.6d). This bundle tests the public target, so these check the boundary
-/// from the outside; the feature's own tests are in `SoberInternalTests`.
-final class LateralHoldBoundaryTests: XCTestCase {
+/// The lateral hold (exploratory) and Device QA exist in internal builds only
+/// (HANDOFF 2.6d, 2.6e). This bundle tests the public target, so these check
+/// the boundary from the outside; the features' own tests are in
+/// `SoberInternalTests`.
+final class InternalOnlyBoundaryTests: XCTestCase {
   /// A source scan, because the failure mode is a line added outside the
   /// `#if`: the app still builds and every other test still passes.
   func testEveryMentionInTheAppIsBehindInternalBuild() throws {
+    try assertOnlyBehindInternalBuild(["lateralhold", "lateral hold"], atLeast: 20, name: "the lateral hold")
+  }
+
+  /// Device QA (HANDOFF 2.6e) is an internal tool too.
+  func testEveryMentionOfDeviceQAIsBehindInternalBuild() throws {
+    try assertOnlyBehindInternalBuild(["deviceqa", "device qa"], atLeast: 20, name: "Device QA")
+  }
+
+  private func assertOnlyBehindInternalBuild(
+    _ needles: [String], atLeast expected: Int, name: String,
+    file: StaticString = #filePath, line: UInt = #line
+  ) throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let sources = root.appendingPathComponent("Sober")
     let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
@@ -19,8 +32,8 @@ final class LateralHoldBoundaryTests: XCTestCase {
       let source = try String(contentsOf: url, encoding: .utf8)
       // One entry per open `#if`: true while inside an INTERNAL_BUILD branch.
       var blocks: [Bool] = []
-      for (number, line) in source.components(separatedBy: "\n").enumerated() {
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
+      for (number, text) in source.components(separatedBy: "\n").enumerated() {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.hasPrefix("#if ") {
           blocks.append(trimmed == "#if INTERNAL_BUILD")
         } else if trimmed.hasPrefix("#elseif") || trimmed == "#else" {
@@ -28,16 +41,17 @@ final class LateralHoldBoundaryTests: XCTestCase {
         } else if trimmed == "#endif" {
           if !blocks.isEmpty { blocks.removeLast() }
         }
-        let lowered = line.lowercased()
-        guard lowered.contains("lateralhold") || lowered.contains("lateral hold") else { continue }
+        let lowered = text.lowercased()
+        guard needles.contains(where: lowered.contains) else { continue }
         mentions += 1
         XCTAssertTrue(
           blocks.contains(true),
-          "\(url.lastPathComponent):\(number + 1) mentions the lateral hold outside #if INTERNAL_BUILD")
+          "\(url.lastPathComponent):\(number + 1) mentions \(name) outside #if INTERNAL_BUILD",
+          file: file, line: line)
       }
     }
-    XCTAssertGreaterThan(scanned, 50, "the scan did not find the app's sources")
-    XCTAssertGreaterThan(mentions, 20, "the scan did not find the feature it guards")
+    XCTAssertGreaterThan(scanned, 50, "the scan did not find the app's sources", file: file, line: line)
+    XCTAssertGreaterThan(mentions, expected, "the scan did not find \(name)", file: file, line: line)
   }
 
   /// The public build's record has no such field, and reads past one in a

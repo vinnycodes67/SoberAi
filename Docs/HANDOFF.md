@@ -54,6 +54,7 @@ Use a Face ID iPhone, with the internal build for the model items.
 | 1.16 | Calibrated pursuit and fixation measures and `smoothnessRiskV2`, `OcularCalibratedGazeAnalyzer.swift` (internal build, recorded only) | Needs 1.11 and 1.13 right first. Run the eye task three ways and note the "Calibrated gaze (latest capture)" card each time: (a) following the dot smoothly: gain should be near 1, time in smooth pursuit high, catch-up saccades near 0 per s; (b) following in deliberate jumps: catch-up saccades should rise and time in smooth pursuit fall; (c) staring at the centre: calibration fails, so the card must say "Not measured", never show numbers. | If (a) shows many catch-up saccades or saccades during fixation, the camera's frame noise is being read as saccades: record the numbers and see 1.17 before touching a weight. Every weight in `OcularSmoothnessRiskV2` is a guess; do not tune one on fewer than a few dozen real captures |
 | 1.17 | Measured noise floor and adaptive saccade threshold, `OcularDetailedAnalyzer.noiseFloor` (`noiseVelocityMultiplier` = 5, `largestSaccadeStillResolved` = 1.0°; internal build) | Run the eye task five times holding as still as you can, at arm's length and at about 30 cm, in good light and in dim light. Each time note, in both Research cards, "Gaze noise per frame (RMS)", "Gaze noise speed (RMS)", "Saccade threshold used", "Smallest saccade it can see" and "Saccade measures". These are the first real numbers for how noisy ARKit gaze is. On a still run, "Saccades during fixation" and catch-up saccades should be near zero. | If nearly every capture reads "Degraded: too noisy", the camera cannot resolve sub-degree saccades on this protocol and that is the finding: record the noise numbers, do not lower the multiplier to make it go away. If still runs show many saccades at a raised threshold, real noise has a heavier tail than the Gaussian the multiplier was chosen on: record it and raise `noiseVelocityMultiplier` |
 | 1.18 | Lateral hold (exploratory), `OcularLateralHold.swift` (internal build only, Research toggle, off by default) | Turn on "Lateral hold (exploratory)" on the Research screen and run the eye task. After the jumps the dot should go to the far left for 3 s, then the far right for 3 s, with the grey line "Lateral hold (exploratory). Recorded only, not part of the result." under the field. On the Research screen note, for each side, the dot's angle from centre, coverage, saccades, velocity reversals and drift. Then cover the camera during the hold: the result must still appear, exactly as it would have without the hold, and the recovery screen must not. Turn the toggle off and check the task ends after the jumps again. | The camera restarts when the hold begins, as it does between calibration and the protocol. If "Left coverage" is regularly low or "Not measured", the restart is eating the first hold: lengthen `settlingSeconds` and the hold with it. If the angle from centre reads much over 6°, the display geometry is wrong (1.12) |
+| 1.19 | Device QA screen, `DeviceQAView.swift` (internal build only; Research screen → Device QA) | Open it on a Face ID iPhone. The preview and the eight readouts should come alive: faces in view 1 (2 with a second person), distance within a couple of centimetres of a tape measure, head position changing as you move, frame rate near 60, and live gaze noise settling when you look at one point and hold still. Record a Pass and a Fail with notes, leave the screen and come back: it should reopen on the first step with no outcome. Prepare a research export and check it has a `deviceQA` block with those outcomes. Then walk 1.1 to 1.10 with it. | The readouts come from the same service values the capture uses, so a wrong readout is a finding about the capture, not only the screen: note which one. Faces in view only updates while ARKit still reports a face anchor |
 
 ## 2. Not built (open work, in priority order)
 
@@ -344,6 +345,37 @@ Use a Face ID iPhone, with the internal build for the model items.
     public text: the public build has no toggle.
   - The toggle lives in `UserDefaults` and is not cleared by "Delete local
     research data".
+- **2.6e Device QA screen.** *Built 2026-11-20. Internal builds only.*
+  Research screen → Device QA (`DeviceQAView`) walks checks 1.1 to 1.10 of
+  section 1 one step at a time: what to do, what to expect, what to do if it
+  is wrong, then Pass or Fail and notes. Pinned above the step are live
+  readouts from a camera running in setup mode: faces in view, distance,
+  head position, frame rate, live gaze noise over the last two seconds and
+  the saccade threshold it would set (2.6c), plus the noise floor and
+  calibration residual of the last stored eye task. Each recorded outcome
+  keeps the readouts as they were at that moment. Results are saved as
+  local JSON beside the research sessions (`DeviceQAStore`,
+  `device-qa-v1.json`), reopen on the first step with no outcome, are
+  removed by "Delete local research data", and are added to the research
+  export as `deviceQA`. It stores outcomes, notes, a few derived numbers and
+  the hardware and build identifiers; no camera image, depth or per-frame
+  face data. It reads no face data the capture did not already read: the
+  face count was already computed for the second-face check (2.2) and is
+  now also shown. Every line is inside `#if INTERNAL_BUILD`
+  (`InternalOnlyBoundaryTests`). Tests, in `SoberInternalTests`:
+  `DeviceQATests` (the checklist matches the HANDOFF rows, recording, local
+  JSON, a damaged file, the research export, deletion) and
+  `DeviceQAReadoutTests` (live gaze noise, head position labels). **Needs a
+  Face ID iPhone:** 1.19.
+
+  Not built: it covers 1.1 to 1.10 only, as asked. Checks 1.11 to 1.19 are
+  not in the walk-through yet. Several steps (1.2, 1.5, 1.6, 1.8) are done
+  elsewhere in the app or in Xcode and only recorded here.
+
+  **Still guesses:**
+  - Live gaze noise is read over the newest 2 s, refreshed twice a second.
+  - A results file that cannot be read, or that a newer build wrote, is
+    started again rather than migrated.
 - **2.7 Outlier sessions.** Ineligible sessions are excluded, but there's no
   statistical outlier rule and no allowance for people improving with
   practice over their first sessions.

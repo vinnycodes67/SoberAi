@@ -40,22 +40,22 @@ actor ResearchSessionStore {
     directoryURL: URL? = nil,
     quarantineID: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() }
   ) {
-    let resolvedDirectory: URL
-    if let directoryURL {
-      resolvedDirectory = directoryURL
-    } else {
-      let applicationSupport =
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        ?? FileManager.default.temporaryDirectory
-      resolvedDirectory = applicationSupport
-        .appendingPathComponent("Sober", isDirectory: true)
-        .appendingPathComponent("Research", isDirectory: true)
-    }
+    let resolvedDirectory = directoryURL ?? Self.defaultDirectoryURL
 
     self.directoryURL = resolvedDirectory
     currentFileURL = resolvedDirectory.appendingPathComponent(Self.currentFileName)
     legacyFileURL = resolvedDirectory.appendingPathComponent(Self.legacyFileName)
     self.quarantineID = quarantineID
+  }
+
+  /// Where the archive lives unless a caller says otherwise.
+  static var defaultDirectoryURL: URL {
+    let applicationSupport =
+      FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? FileManager.default.temporaryDirectory
+    return applicationSupport
+      .appendingPathComponent("Sober", isDirectory: true)
+      .appendingPathComponent("Research", isDirectory: true)
   }
 
   func list() throws -> [ResearchSessionEnvelope] {
@@ -99,7 +99,14 @@ actor ResearchSessionStore {
   }
 
   func exportPayload(exportedAt: Date = Date()) throws -> ResearchSessionExportPayload {
-    ResearchSessionExportPayload(exportedAt: exportedAt, sessions: try list())
+    #if INTERNAL_BUILD
+    // Device QA results, when this iPhone has any, travel with the sessions.
+    var payload = ResearchSessionExportPayload(exportedAt: exportedAt, sessions: try list())
+    payload.deviceQA = DeviceQAStore.load(from: directoryURL)
+    return payload
+    #else
+    return ResearchSessionExportPayload(exportedAt: exportedAt, sessions: try list())
+    #endif
   }
 
   func exportData(exportedAt: Date = Date()) throws -> Data {
