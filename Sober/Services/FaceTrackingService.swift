@@ -131,6 +131,17 @@ final class FaceTrackingService: NSObject, ObservableObject {
   /// memory only: its quality numbers are stored with the capture, and it is
   /// dropped when the capture ends or is abandoned.
   @Published private(set) var eyeCalibration: OcularCalibration?
+  #if INTERNAL_BUILD
+  /// Lateral hold (exploratory): set while that optional step runs, after
+  /// the protocol's summary has been computed. Internal builds only.
+  private(set) var lateralHoldStartedAt: TimeInterval?
+  /// The finished capture's calibration, kept in memory for the hold only.
+  private var lateralHoldCalibration: OcularCalibration?
+  /// What the finished capture published, put back when the hold ends so the
+  /// hold leaves no trace on it.
+  private var publishedBeforeLateralHold:
+    (quality: CaptureQualitySnapshot, status: FaceTrackingStatus, assessment: CaptureAssessment, sampleCount: Int)?
+  #endif
   private var captureStartedAt: TimeInterval?
   private var recentHeadPositions: [SIMD3<Float>] = []
   private var qualityHistory = CaptureQualityHistory()
@@ -187,6 +198,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   func startCalibration(display: DisplayGeometry? = nil) {
     eyeCalibrationStartedAt = nil
     eyeCalibration = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     beginCapture(display: display)
   }
 
@@ -195,6 +209,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   /// screen points. Call `finishEyeCalibration()` when its time is up, then
   /// `startOcularProtocol`.
   func startEyeCalibration(field: CGRect?, display: DisplayGeometry? = nil) {
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     eyeCalibration = nil
     eyeCalibrationField = field
     eyeCalibrationStartedAt = ProcessInfo.processInfo.systemUptime
@@ -221,6 +238,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   func startOcularProtocol(variant: OcularProtocolVariant = .full, display: DisplayGeometry? = nil) {
     activeProtocolVariant = variant
     eyeCalibrationStartedAt = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     protocolStartedAt = ProcessInfo.processInfo.systemUptime
     beginCapture(preserveProtocolStart: true, display: display)
   }
@@ -231,8 +251,55 @@ final class FaceTrackingService: NSObject, ObservableObject {
     discardSamples()
     eyeCalibrationStartedAt = nil
     eyeCalibration = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     if status == .tracking { status = .idle }
   }
+
+  #if INTERNAL_BUILD
+  // MARK: - Lateral hold (exploratory), internal builds only
+
+  /// Starts the lateral hold (exploratory) as its own capture. Call it only
+  /// after `stopOcularProtocol()` has returned the capture's summary: the
+  /// scored protocol has ended and been analysed by then, so nothing in the
+  /// hold can reach it. Call `finishLateralHold(after:)` when its time is up.
+  func startLateralHold(display: DisplayGeometry? = nil) {
+    publishedBeforeLateralHold = (quality, status, assessment, sampleCount)
+    eyeCalibrationStartedAt = nil
+    lateralHoldStartedAt = ProcessInfo.processInfo.systemUptime
+    beginCapture(display: display)
+  }
+
+  /// Measures the hold, discards its samples, and returns `summary` with the
+  /// measures attached to its recorded detail. Everything scored in `summary`
+  /// is returned as it came in. An interrupted hold records nothing.
+  func finishLateralHold(after summary: GazeCaptureSummary) -> GazeCaptureSummary {
+    guard let startedAt = lateralHoldStartedAt else { return summary }
+    wantsSessionRunning = false
+    session.pause()
+    let metrics = captureWasInterrupted
+      ? nil
+      : OcularLateralHoldAnalyzer.analyze(
+        samples: samples, startedAt: startedAt, calibration: lateralHoldCalibration,
+        protocolDetailed: summary.detailed)
+    discardSamples()
+    if let published = publishedBeforeLateralHold {
+      quality = published.quality
+      status = published.status
+      assessment = published.assessment
+      sampleCount = published.sampleCount
+    }
+    clearLateralHold()
+    return summary.with(lateralHold: metrics)
+  }
+
+  private func clearLateralHold() {
+    lateralHoldStartedAt = nil
+    lateralHoldCalibration = nil
+    publishedBeforeLateralHold = nil
+  }
+  #endif
 
   /// Per-frame face data lives only for the task that captured it. The privacy
   /// policy says it is gone when the task ends, so it is
@@ -274,6 +341,10 @@ final class FaceTrackingService: NSObject, ObservableObject {
       : .limited(summary.quality.primaryGuidance)
     assessment = CaptureAssessment.assess(
       summary.quality, image: telemetry.averageImage, calibration: eyeCalibration?.metrics)
+    #if INTERNAL_BUILD
+    // Kept in memory for the lateral hold (exploratory), if it runs next.
+    lateralHoldCalibration = eyeCalibration
+    #endif
     eyeCalibration = nil
     var captureTelemetry = telemetry.summary(verdict: assessment.verdict)
     captureTelemetry.eyeInHeadGazeNoise = summary.detailed?.noiseFloor
@@ -435,14 +506,7 @@ final class FaceTrackingService: NSObject, ObservableObject {
       recentHeadPositions.removeFirst(recentHeadPositions.count - 30)
     }
 
-    let target: OcularTarget
-    if let protocolStartedAt {
-      target = OcularProtocolSchedule.target(at: timestamp - protocolStartedAt, variant: activeProtocolVariant)
-    } else if let eyeCalibrationStartedAt {
-      target = OcularCalibrationSchedule.target(at: timestamp - eyeCalibrationStartedAt)
-    } else {
-      target = OcularTarget(phase: .calibration, x: 0.5, y: 0.5)
-    }
+    let target = currentTarget(at: timestamp)
 
     // `headPosition` in this scope is the local SIMD3; the guide is published
     // on the property of the same name.
@@ -532,6 +596,22 @@ final class FaceTrackingService: NSObject, ObservableObject {
     invalidateLiveCaptureIfInterrupted()
     assessment = CaptureAssessment.assess(quality, image: latestImage, calibration: eyeCalibration?.metrics)
     status = quality.isUsable ? .tracking : .limited(liveGuidance)
+  }
+
+  /// Where the dot is for a frame captured at `timestamp`.
+  private func currentTarget(at timestamp: TimeInterval) -> OcularTarget {
+    #if INTERNAL_BUILD
+    if let lateralHoldStartedAt {
+      return OcularLateralHoldSchedule.target(at: timestamp - lateralHoldStartedAt)
+    }
+    #endif
+    if let protocolStartedAt {
+      return OcularProtocolSchedule.target(at: timestamp - protocolStartedAt, variant: activeProtocolVariant)
+    }
+    if let eyeCalibrationStartedAt {
+      return OcularCalibrationSchedule.target(at: timestamp - eyeCalibrationStartedAt)
+    }
+    return OcularTarget(phase: .calibration, x: 0.5, y: 0.5)
   }
 
   /// Adds one sample to the bounded buffer. `ingest` is the only caller in the

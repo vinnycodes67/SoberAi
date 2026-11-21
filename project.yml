@@ -144,7 +144,9 @@ targets:
         Release:
           SOBER_GUARDIAN_API_URL: ""
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) INTERNAL_BUILD"
-    scheme: {}
+    scheme:
+      testTargets:
+        - SoberInternalTests
 
   # ---------------------------------------------------------------------------
   # Curfew extensions. Embedded in SoberInternal only. Each shares the App Group
@@ -293,3 +295,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.soberprototype.tests
         GENERATE_INFOPLIST_FILE: YES
+  # Unit tests for code that exists only behind INTERNAL_BUILD and so cannot
+  # be reached from SoberTests, which tests the public target. Hosted by
+  # SoberInternal; never part of a public build or archive.
+  SoberInternalTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SoberInternalTests
+    dependencies:
+      - target: SoberInternal
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.soberprototype.internal.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) INTERNAL_BUILD"

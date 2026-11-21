@@ -53,6 +53,7 @@ Use a Face ID iPhone, with the internal build for the model items.
 | 1.15 | Calibration to protocol hand-over, `OcularTaskView.start` | After the fifth dot the protocol starts with a restarted capture, exactly as it did before calibration existed. Check the preview does not visibly freeze for long, that the centre dot is steady by the time you look at it, and that the 3 s recovery screen does not appear on a good run. | Record how long the face takes to come back. Keeping the session running across the hand-over would remove the gap, but it changes how the first frames of the scored protocol are captured, so decide it with real numbers |
 | 1.16 | Calibrated pursuit and fixation measures and `smoothnessRiskV2`, `OcularCalibratedGazeAnalyzer.swift` (internal build, recorded only) | Needs 1.11 and 1.13 right first. Run the eye task three ways and note the "Calibrated gaze (latest capture)" card each time: (a) following the dot smoothly: gain should be near 1, time in smooth pursuit high, catch-up saccades near 0 per s; (b) following in deliberate jumps: catch-up saccades should rise and time in smooth pursuit fall; (c) staring at the centre: calibration fails, so the card must say "Not measured", never show numbers. | If (a) shows many catch-up saccades or saccades during fixation, the camera's frame noise is being read as saccades: record the numbers and see 1.17 before touching a weight. Every weight in `OcularSmoothnessRiskV2` is a guess; do not tune one on fewer than a few dozen real captures |
 | 1.17 | Measured noise floor and adaptive saccade threshold, `OcularDetailedAnalyzer.noiseFloor` (`noiseVelocityMultiplier` = 5, `largestSaccadeStillResolved` = 1.0°; internal build) | Run the eye task five times holding as still as you can, at arm's length and at about 30 cm, in good light and in dim light. Each time note, in both Research cards, "Gaze noise per frame (RMS)", "Gaze noise speed (RMS)", "Saccade threshold used", "Smallest saccade it can see" and "Saccade measures". These are the first real numbers for how noisy ARKit gaze is. On a still run, "Saccades during fixation" and catch-up saccades should be near zero. | If nearly every capture reads "Degraded: too noisy", the camera cannot resolve sub-degree saccades on this protocol and that is the finding: record the noise numbers, do not lower the multiplier to make it go away. If still runs show many saccades at a raised threshold, real noise has a heavier tail than the Gaussian the multiplier was chosen on: record it and raise `noiseVelocityMultiplier` |
+| 1.18 | Lateral hold (exploratory), `OcularLateralHold.swift` (internal build only, Research toggle, off by default) | Turn on "Lateral hold (exploratory)" on the Research screen and run the eye task. After the jumps the dot should go to the far left for 3 s, then the far right for 3 s, with the grey line "Lateral hold (exploratory). Recorded only, not part of the result." under the field. On the Research screen note, for each side, the dot's angle from centre, coverage, saccades, velocity reversals and drift. Then cover the camera during the hold: the result must still appear, exactly as it would have without the hold, and the recovery screen must not. Turn the toggle off and check the task ends after the jumps again. | The camera restarts when the hold begins, as it does between calibration and the protocol. If "Left coverage" is regularly low or "Not measured", the restart is eating the first hold: lengthen `settlingSeconds` and the hold with it. If the angle from centre reads much over 6°, the display geometry is wrong (1.12) |
 
 ## 2. Not built (open work, in priority order)
 
@@ -294,6 +295,55 @@ Use a Face ID iPhone, with the internal build for the model items.
   - The estimate cannot tell camera noise from an eye that is itself
     unsteady. Both raise the threshold, so an unsteady eye partly hides its
     own small saccades. BCEA and position error do not have this problem.
+- **2.6d Lateral hold (exploratory).** *Built 2026-11-20. Internal builds
+  only, behind a Research toggle that is off by default. Recorded, never
+  scored.* With the toggle on, after the protocol's capture has ended and
+  its summary has been computed, the dot holds at the far left and then the
+  far right of the stimulus field (x = 0.06 and 0.94), 3 s each, as a
+  separate capture (`FaceTrackingService.startLateralHold` /
+  `finishLateralHold(after:)`). The first 0.6 s of each hold is not
+  measured. Per side it records saccade count, side-to-side velocity sign
+  reversals and RMS drift (`OcularLateralHoldMetrics`, stored in
+  `OcularDetailedMetrics.lateralHold`, shown on the Research screen and
+  carried in the research export). It is measured on calibrated gaze when
+  the capture's calibration met its bar and on eye-in-head angles otherwise,
+  and says which. Its saccade threshold is the protocol capture's (2.6c),
+  never estimated from the hold. The scored capture is finished before the
+  hold starts: its summary, verdict and everything the service publishes
+  are the same afterwards, and losing the face during the hold cannot raise
+  the recovery screen
+  (`testTheHoldRunsAfterTheCaptureAndLeavesItAsItWas`). Every line of it is
+  inside `#if INTERNAL_BUILD`; the public target has no field, no schedule
+  and no string for it (`LateralHoldBoundaryTests`, and
+  `Scripts/check-public-binary.sh` still passes). It is named "Lateral hold
+  (exploratory)" wherever it appears.
+
+  **What it is not.** A phone at 25 to 75 cm spans only about 10 to 15° of
+  gaze to either side even along its long edge at the nearest distance. In
+  portrait, where this dot sits, it is about 6° to each side at 25 cm, 4° at
+  40 cm and 2° at 75 cm. Roadside protocols move the eyes to roughly 45°.
+  Nothing here is measured at an angle where they look, so it is **not
+  comparable to any field test** and must never be described as one.
+
+  Its tests live in a new target, `SoberInternalTests`, hosted by
+  `SoberInternal`, because `SoberTests` tests the public target and none of
+  this code exists there: `LateralHoldTests` (schedule, toggle off by
+  default, a steady hold, a beating gaze, noise alone, the threshold's
+  source, the eye-in-head fallback, an unseen side, storage) and
+  `LateralHoldCaptureTests` (the hold after a capture, abandoning it). Run
+  them with `xcodebuild -project Sober.xcodeproj -scheme SoberInternal
+  -destination '<simulator>' test -only-testing:SoberInternalTests`. **Needs
+  a Face ID iPhone:** 1.18.
+
+  **Still guesses:**
+  - Dot positions 0.06 and 0.94, 3 s a side, 0.6 s of settling.
+  - Reversals: net movement over a 0.15 s sliding span, a 2 deg/s deadband,
+    and three times the frame noise.
+  - A side needs half its measured time and 15 samples.
+  - With the toggle on the internal eye task is 6 s longer. That changes no
+    public text: the public build has no toggle.
+  - The toggle lives in `UserDefaults` and is not cleared by "Delete local
+    research data".
 - **2.7 Outlier sessions.** Ineligible sessions are excluded, but there's no
   statistical outlier rule and no allowance for people improving with
   practice over their first sessions.
@@ -401,6 +451,14 @@ node --test Scripts/tests/release-ops.test.mjs
 
 `check-public-binary.sh` takes a derived-data path, e.g. the one the test
 run used.
+
+Code that exists only behind `INTERNAL_BUILD` (2.6d, 2.6e) has its own
+bundle, which the commands above do not run:
+
+```bash
+xcodebuild -project Sober.xcodeproj -scheme SoberInternal \
+  -destination '<simulator>' test -only-testing:SoberInternalTests
+```
 
 ## 7. Machine notes
 

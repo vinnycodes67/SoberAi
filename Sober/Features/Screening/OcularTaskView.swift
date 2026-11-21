@@ -15,6 +15,12 @@ struct OcularTaskView: View {
   /// The stimulus field on the screen, in points. Calibration needs to know
   /// where on the display each dot was drawn.
   @State private var fieldFrame: CGRect = .zero
+  #if INTERNAL_BUILD
+  /// Lateral hold (exploratory): the Research toggle, off by default, and the
+  /// time the hold started once the protocol has finished.
+  @AppStorage(LateralHoldSetting.key) private var lateralHoldEnabled = false
+  @State private var lateralHoldStartedAt: Date?
+  #endif
   @State private var protocolTask: Task<Void, Never>?
   @State private var recoveryTask: Task<Void, Never>?
   @State private var finished = false
@@ -65,7 +71,9 @@ struct OcularTaskView: View {
 
           targetGuides(in: proxy.size)
 
-          if let calibrationStartedAt {
+          if let holdStartedAt = exploratoryHoldStartedAt {
+            exploratoryHoldDot(startedAt: holdStartedAt, in: proxy.size)
+          } else if let calibrationStartedAt {
             // Five points before the protocol. With Reduced Motion the dot
             // does not glide between them.
             TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
@@ -130,6 +138,8 @@ struct OcularTaskView: View {
       .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame = $0 }
 
       protocolProgress
+
+      exploratoryHoldCaption
 
       if service.eyeCalibration?.metrics.passed == false {
         // The capture still counts, so this is not a warning: one quiet line
@@ -201,6 +211,45 @@ struct OcularTaskView: View {
 
   /// Calibration or the protocol is under way.
   private var hasStarted: Bool { calibrationStartedAt != nil || startedAt != nil }
+
+  // MARK: - Exploratory step after the protocol, internal builds only
+
+  /// Nil in a public build, and until the hold starts in an internal one.
+  private var exploratoryHoldStartedAt: Date? {
+    #if INTERNAL_BUILD
+    return lateralHoldStartedAt
+    #else
+    return nil
+    #endif
+  }
+
+  @ViewBuilder
+  private func exploratoryHoldDot(startedAt: Date, in size: CGSize) -> some View {
+    #if INTERNAL_BUILD
+    // The dot jumps to each side and holds; nothing glides, so the same
+    // drawing serves Reduced Motion.
+    TimelineView(.animation(minimumInterval: 1 / 30)) { timeline in
+      let target = OcularLateralHoldSchedule.target(at: timeline.date.timeIntervalSince(startedAt))
+      stimulusDot(diameter: 22)
+        .position(x: size.width * target.x, y: size.height * target.y)
+        .accessibilityLabel(OcularLateralHoldSchedule.label)
+    }
+    #else
+    EmptyView()
+    #endif
+  }
+
+  @ViewBuilder
+  private var exploratoryHoldCaption: some View {
+    #if INTERNAL_BUILD
+    if lateralHoldStartedAt != nil {
+      Label("\(OcularLateralHoldSchedule.label). Recorded only, not part of the result.", systemImage: "info.circle")
+        .font(DSFont.footnote)
+        .foregroundStyle(DSPalette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    #endif
+  }
 
   private func stimulusDot(diameter: CGFloat) -> some View {
     Circle()
@@ -287,7 +336,23 @@ struct OcularTaskView: View {
 
       try? await Task.sleep(for: .seconds(OcularProtocolSchedule.totalDuration(for: variant)))
       guard !Task.isCancelled else { return }
-      finish(with: service.stopOcularProtocol())
+      let summary = service.stopOcularProtocol()
+      #if INTERNAL_BUILD
+      if lateralHoldEnabled {
+        // Lateral hold (exploratory). The capture above is finished and
+        // analysed; whatever happens in the hold cannot change it, and the
+        // recovery screen stays out of it.
+        recoveryTask?.cancel()
+        recoveryTask = nil
+        lateralHoldStartedAt = Date()
+        service.startLateralHold()
+        try? await Task.sleep(for: .seconds(OcularLateralHoldSchedule.totalDuration))
+        guard !Task.isCancelled else { return }
+        finish(with: service.finishLateralHold(after: summary))
+        return
+      }
+      #endif
+      finish(with: summary)
     }
   }
 
@@ -303,6 +368,9 @@ struct OcularTaskView: View {
   /// sample count may stop changing entirely; waiting for another sample would
   /// therefore leave recovery stuck forever.
   private func scheduleCaptureRecovery() {
+    // The exploratory hold follows a capture that is already complete; losing
+    // the face during it must not send the person back to camera setup.
+    guard exploratoryHoldStartedAt == nil else { return }
     guard hasStarted, !finished, !needsRecovery, recoveryTask == nil else { return }
     recoveryTask = Task {
       try? await Task.sleep(for: .seconds(CaptureRecoveryPolicy.sustainedLossSeconds))

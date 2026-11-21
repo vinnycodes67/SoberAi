@@ -13,6 +13,7 @@
 		0547620BF32A913C25EB77EB /* CurfewRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 163B5DA258E5BFD05E401DB4 /* CurfewRuntime.swift */; };
 		05CE2163F3E42DAEAA3BC849 /* DSGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00511FCD57D9B4FBC6B1A1A /* DSGallery.swift */; };
 		05E27F555592BDAD603E13DE /* HeadPositionGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFC16FCCBD46F044B569CE3 /* HeadPositionGuide.swift */; };
+		05F6F7341B2C6D94C1AA674F /* OcularLateralHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D16D4926A464FDD98BAAEDD /* OcularLateralHold.swift */; };
 		068FA336DD42D3A309948915 /* CurfewLiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F84FFD58288F22C52D4F66 /* CurfewLiveActivityController.swift */; };
 		07B980D017C36E059131404D /* OcularCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ABC59406A9E7315F90B8081 /* OcularCalibration.swift */; };
 		08086A6A9219E53D8047428A /* CurfewSelectionCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC6D05A1487CC39BD2D5CC /* CurfewSelectionCodec.swift */; };
@@ -112,10 +113,12 @@
 		5CB184DB10A8DA9DDA86ACFA /* UITestLaunchConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9578CA43E138C16E0045DB01 /* UITestLaunchConfiguration.swift */; };
 		5D4D65ABCBFBD483FD21958D /* ResearchModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B77BB710C5315F758F0D499 /* ResearchModeView.swift */; };
 		5E81055C4351923E4C378CF3 /* CurfewShieldConfig.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B39388466ADADE12F684E4E6 /* CurfewShieldConfig.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5EC1C259F7C118BE626E8808 /* OcularLateralHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D16D4926A464FDD98BAAEDD /* OcularLateralHold.swift */; };
 		5FE3FF2FDBC08D9E65FC6AFD /* CurfewCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7999B36252FF36F412C6AA7A /* CurfewCopy.swift */; };
 		618AEF43622793DB3C2938F0 /* InterruptedTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43FB5E98C4511B45784899E9 /* InterruptedTaskView.swift */; };
 		624F30A3820DF1AC72468ABC /* StimulusIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845DB8F174E092281695AC2E /* StimulusIsolationTests.swift */; };
 		630520EC9D9955E4D2C300B3 /* ResearchSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 008D3F8ADA890C91516A0DC1 /* ResearchSessionStore.swift */; };
+		63142DF8BC69A1A1FE37BBE6 /* LateralHoldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9760A10F05B6740D62663F7 /* LateralHoldTests.swift */; };
 		645D3B661D6D7819043E1752 /* StateStores.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0688BB4567ADCA25DAA96F46 /* StateStores.swift */; };
 		65834F5A8D15E008A6F1288B /* LocalDataFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A98FC21A7803343F0B5A7C80 /* LocalDataFailureTests.swift */; };
 		65F5CD02AA7AFB755CD8A507 /* ResearchPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 281945014B1C95CFDF4E271C /* ResearchPreferences.swift */; };
@@ -234,6 +237,7 @@
 		C94BC7151A83E0FAF8F66165 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C562984AD4EE5F0087499CBB /* HistoryView.swift */; };
 		C95BB01E59852C259B9EB775 /* HowResultsWorkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56DC81AC367AC772D70BDCA6 /* HowResultsWorkView.swift */; };
 		C9C05048C3CFC73F8D69A9E4 /* CurfewSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD210ADE2BCFF17B6B3F7A1 /* CurfewSharedStore.swift */; };
+		CB36E7CAAFC4532F9C6A4C2E /* LateralHoldBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4F2B1E6B71DB3828E75A061 /* LateralHoldBoundaryTests.swift */; };
 		CEF037AA550D9A0E8254C9FD /* CurfewShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616165D94342FAF91BACCACD /* CurfewShieldActionExtension.swift */; };
 		CF36DD640A247E42B1573E25 /* CurfewHomeMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 027B09708355113C17773D80 /* CurfewHomeMonitor.swift */; };
 		CF746581A660CBD426F30F23 /* SignalHalo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23942604D2736802062223EA /* SignalHalo.swift */; };
@@ -330,6 +334,13 @@
 			remoteGlobalIDString = F1848F7C2B81A7E5AF4CAD9A;
 			remoteInfo = Sober;
 		};
+		D0AD6C91F20C990A59AAC750 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CF1DAC78A062177D07F16AD4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C57653EF52276BB440CAEB75;
+			remoteInfo = SoberInternal;
+		};
 		D38CD0A871931EA298EEC698 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CF1DAC78A062177D07F16AD4 /* Project object */;
@@ -388,6 +399,7 @@
 		1B2572C8D23C3C12C50A9A14 /* ReactionMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionMetricsTests.swift; sourceTree = "<group>"; };
 		1C1738624B9469B13DC2D515 /* HeadPositionGuideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadPositionGuideTests.swift; sourceTree = "<group>"; };
 		1CC25F72A27335610F808FA8 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		1D16D4926A464FDD98BAAEDD /* OcularLateralHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularLateralHold.swift; sourceTree = "<group>"; };
 		1F6E93B88F5CA07CA4A0669F /* CurfewLiveActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CurfewLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		23942604D2736802062223EA /* SignalHalo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalHalo.swift; sourceTree = "<group>"; };
 		25455B5C56014D7816819070 /* CurfewPauseEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewPauseEvaluator.swift; sourceTree = "<group>"; };
@@ -493,11 +505,14 @@
 		CEFC16FCCBD46F044B569CE3 /* HeadPositionGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadPositionGuide.swift; sourceTree = "<group>"; };
 		D14013F7673B50FE4AF10D1B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D33E195D606510F743EE9D3A /* OcularDetailedAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularDetailedAnalyzer.swift; sourceTree = "<group>"; };
+		D4F2B1E6B71DB3828E75A061 /* LateralHoldBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LateralHoldBoundaryTests.swift; sourceTree = "<group>"; };
 		D8827D89E62B14AB79DCF2E6 /* CurfewHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewHost.swift; sourceTree = "<group>"; };
+		D9760A10F05B6740D62663F7 /* LateralHoldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LateralHoldTests.swift; sourceTree = "<group>"; };
 		D98B992B649C74F7395F2D97 /* DSComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSComponents.swift; sourceTree = "<group>"; };
 		DA4059ED8B1CDC2C0837E26A /* Satoshi-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Satoshi-Bold.otf"; sourceTree = "<group>"; };
 		DC945F25CA5E6F4D4CF021E6 /* ContactPickerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactPickerTests.swift; sourceTree = "<group>"; };
 		DD807E9174CA4449A93A910B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DED39883844D09091117937E /* SoberInternalTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SoberInternalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF7530F57438E70B5D8D576E /* ResearchDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchDataTests.swift; sourceTree = "<group>"; };
 		DFCA8616F52D00B34DC76C73 /* BaselineProfileEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaselineProfileEngine.swift; sourceTree = "<group>"; };
 		E3314A34E9DD328C72F63E9B /* UITestLaunchConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestLaunchConfigurationTests.swift; sourceTree = "<group>"; };
@@ -563,6 +578,7 @@
 				544AD36DCFCBD71129E85705 /* HeadPositionGuidePropertyTests.swift */,
 				1C1738624B9469B13DC2D515 /* HeadPositionGuideTests.swift */,
 				3AB736360F8E779AC1692AC9 /* InterruptionPolicyTests.swift */,
+				D4F2B1E6B71DB3828E75A061 /* LateralHoldBoundaryTests.swift */,
 				A98FC21A7803343F0B5A7C80 /* LocalDataFailureTests.swift */,
 				6A223D45142B4B63C7247613 /* NextCheckReadinessTests.swift */,
 				EDFFE8C005A94D223172FD1A /* NoCameraAppModelTests.swift */,
@@ -681,6 +697,7 @@
 			children = (
 				D997DE90FFEDC183B53C7DB4 /* CurfewExtensions */,
 				3302830DB36CA04243C83802 /* Sober */,
+				AB626F195C68D4AA6F06C766 /* SoberInternalTests */,
 				0264280DC0D78C25EF0D94FB /* SoberTests */,
 				89BC40BF991C80D4D6116C17 /* SoberUITests */,
 				8D71CAD5044A7688E9ABFDCA /* Products */,
@@ -840,6 +857,7 @@
 				B39388466ADADE12F684E4E6 /* CurfewShieldConfig.appex */,
 				E5D0277C1F1057B474837F2C /* Sober.app */,
 				780EA89290A39CE59962249D /* SoberInternal.app */,
+				DED39883844D09091117937E /* SoberInternalTests.xctest */,
 				A283843C5F8155F2ABF81000 /* SoberTests.xctest */,
 				7546093BAAED4F4EA047F42F /* SoberUITests.xctest */,
 			);
@@ -860,6 +878,14 @@
 				4931F024BDBE787378DF6FB9 /* RootTabView.swift */,
 			);
 			path = Root;
+			sourceTree = "<group>";
+		};
+		AB626F195C68D4AA6F06C766 /* SoberInternalTests */ = {
+			isa = PBXGroup;
+			children = (
+				D9760A10F05B6740D62663F7 /* LateralHoldTests.swift */,
+			);
+			path = SoberInternalTests;
 			sourceTree = "<group>";
 		};
 		B5546AEA9AF05100D39C8E97 /* App */ = {
@@ -949,6 +975,7 @@
 				0E339FC13010B56C21D2FC93 /* OcularCalibratedGazeAnalyzer.swift */,
 				6ABC59406A9E7315F90B8081 /* OcularCalibration.swift */,
 				D33E195D606510F743EE9D3A /* OcularDetailedAnalyzer.swift */,
+				1D16D4926A464FDD98BAAEDD /* OcularLateralHold.swift */,
 				E4FEFFB98D7564B843351EA3 /* OcularSignalAnalyzer.swift */,
 				85B3AD8AE892ED87DD4AAEEA /* OnboardingValidator.swift */,
 				FC092ACD54BAE55BF8380675 /* PermissionStore.swift */,
@@ -1081,6 +1108,24 @@
 			productReference = 514ED508B7982AD9A2C8DBFF /* CurfewMonitor.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		8A033F4B0D2517655AFAF4E4 /* SoberInternalTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 25E7993D9BF4C715733926F9 /* Build configuration list for PBXNativeTarget "SoberInternalTests" */;
+			buildPhases = (
+				F7C420490EBCB4FC66C20794 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DCDDC6879A799D263DF7B069 /* PBXTargetDependency */,
+			);
+			name = SoberInternalTests;
+			packageProductDependencies = (
+			);
+			productName = SoberInternalTests;
+			productReference = DED39883844D09091117937E /* SoberInternalTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		8DC96E2F1CA53F9524067922 /* SoberUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 451BA8166AF2FD536FFCCEB5 /* Build configuration list for PBXNativeTarget "SoberUITests" */;
@@ -1169,6 +1214,10 @@
 						DevelopmentTeam = CPRVLR97XJ;
 						ProvisioningStyle = Automatic;
 					};
+					8A033F4B0D2517655AFAF4E4 = {
+						DevelopmentTeam = CPRVLR97XJ;
+						ProvisioningStyle = Automatic;
+					};
 					8DC96E2F1CA53F9524067922 = {
 						DevelopmentTeam = CPRVLR97XJ;
 						ProvisioningStyle = Automatic;
@@ -1206,6 +1255,7 @@
 				78D827D63466AC21491557DF /* CurfewLiveActivity */,
 				8DC96E2F1CA53F9524067922 /* SoberUITests */,
 				28D796906C95F4478FEED7B3 /* SoberTests */,
+				8A033F4B0D2517655AFAF4E4 /* SoberInternalTests */,
 			);
 		};
 /* End PBXProject section */
@@ -1325,6 +1375,7 @@
 				07B980D017C36E059131404D /* OcularCalibration.swift in Sources */,
 				9A4F613F54C538C8E4FB868A /* OcularDetailedAnalyzer.swift in Sources */,
 				8836DB79642BA4D09CC8E538 /* OcularDetailedMetrics.swift in Sources */,
+				05F6F7341B2C6D94C1AA674F /* OcularLateralHold.swift in Sources */,
 				8C83DCF07328987A65E39935 /* OcularModels.swift in Sources */,
 				DBE3C36740FEC98793240D0A /* OcularSignalAnalyzer.swift in Sources */,
 				D59C851AEEB911F3B54376CD /* OcularTaskView.swift in Sources */,
@@ -1453,6 +1504,7 @@
 				676839B02DFFECFA6448D5DB /* HeadPositionGuidePropertyTests.swift in Sources */,
 				BA2D6AA7EAC9A727C25088F2 /* HeadPositionGuideTests.swift in Sources */,
 				571BAE02276B52C64862F6FC /* InterruptionPolicyTests.swift in Sources */,
+				CB36E7CAAFC4532F9C6A4C2E /* LateralHoldBoundaryTests.swift in Sources */,
 				65834F5A8D15E008A6F1288B /* LocalDataFailureTests.swift in Sources */,
 				77C8376B880C460D79463C06 /* NextCheckReadinessTests.swift in Sources */,
 				54B4350DA350982944083C2F /* NoCameraAppModelTests.swift in Sources */,
@@ -1531,6 +1583,7 @@
 				9769DFD91191083584356CAB /* OcularCalibration.swift in Sources */,
 				861C9EA4A5F101F49833E717 /* OcularDetailedAnalyzer.swift in Sources */,
 				3C5851BF6A72CB283C9E70DE /* OcularDetailedMetrics.swift in Sources */,
+				5EC1C259F7C118BE626E8808 /* OcularLateralHold.swift in Sources */,
 				554AD224071C5C26118571A6 /* OcularModels.swift in Sources */,
 				D5A41CA6A9E9B4A3089483DD /* OcularSignalAnalyzer.swift in Sources */,
 				3F6DC813101ECF9A30552ABC /* OcularTaskView.swift in Sources */,
@@ -1565,6 +1618,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F7C420490EBCB4FC66C20794 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				63142DF8BC69A1A1FE37BBE6 /* LateralHoldTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1587,6 +1648,11 @@
 			isa = PBXTargetDependency;
 			target = 78D827D63466AC21491557DF /* CurfewLiveActivity */;
 			targetProxy = 8A8F6A1078C5B0D5301527EE /* PBXContainerItemProxy */;
+		};
+		DCDDC6879A799D263DF7B069 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C57653EF52276BB440CAEB75 /* SoberInternal */;
+			targetProxy = D0AD6C91F20C990A59AAC750 /* PBXContainerItemProxy */;
 		};
 		E95AFA46AA1987AC2CED2B7D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1751,6 +1817,24 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sober.app/Sober";
+			};
+			name = Debug;
+		};
+		6C86858313AFFF288E099732 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.soberprototype.internal.tests;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) INTERNAL_BUILD";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SoberInternal.app/SoberInternal";
 			};
 			name = Debug;
 		};
@@ -1931,6 +2015,24 @@
 			};
 			name = Release;
 		};
+		B3A28624F1ACA9BE2EFA7727 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.soberprototype.internal.tests;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) INTERNAL_BUILD";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SoberInternal.app/SoberInternal";
+			};
+			name = Release;
+		};
 		B6782AFC92B2B6441C0CD2C9 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -2039,6 +2141,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		25E7993D9BF4C715733926F9 /* Build configuration list for PBXNativeTarget "SoberInternalTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C86858313AFFF288E099732 /* Debug */,
+				B3A28624F1ACA9BE2EFA7727 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		34EAAE8361AA3275755B4E5D /* Build configuration list for PBXProject "Sober" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -75,6 +75,12 @@ struct OcularDetailedMetrics: Codable, Equatable, Sendable {
   /// capture had too little steady gaze to estimate it (the threshold is then
   /// the fixed 30 deg/s).
   var noiseFloor: OcularNoiseFloor? = nil
+  #if INTERNAL_BUILD
+  /// Lateral hold (exploratory). Internal builds only, behind a Research
+  /// toggle that is off by default; never scored. A public build has no such
+  /// field and ignores the key in a record that carries it.
+  var lateralHold: OcularLateralHoldMetrics? = nil
+  #endif
 
   /// The capture's noise is too high to resolve sub-degree saccades, so the
   /// saccade measures in this record are not to be trusted. Detailed measures

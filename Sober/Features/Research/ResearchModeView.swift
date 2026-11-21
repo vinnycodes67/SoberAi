@@ -7,6 +7,8 @@ struct ResearchModeView: View {
   @State private var exportURL: URL?
   @State private var preparingExport = false
   @State private var showingDeleteConfirmation = false
+  /// Lateral hold (exploratory). Off unless turned on here.
+  @AppStorage(LateralHoldSetting.key) private var lateralHoldEnabled = false
 
   var body: some View {
     NavigationStack {
@@ -24,6 +26,7 @@ struct ResearchModeView: View {
           captureBenchmarkCard
           eyeMeasuresCard
           calibratedGazeCard
+          lateralHoldCard
           contextCard
           dataCard
 
@@ -277,6 +280,53 @@ struct ResearchModeView: View {
         }
       }
     }
+  }
+
+  /// Lateral hold (exploratory): the toggle, off by default, and the latest
+  /// capture's measures (HANDOFF 2.6d). Recorded only, never scored.
+  private var lateralHoldCard: some View {
+    SoberCard {
+      VStack(alignment: .leading, spacing: 12) {
+        Toggle(isOn: $lateralHoldEnabled) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(OcularLateralHoldSchedule.label)
+              .font(DSFont.headline)
+            Text("Adds 6 seconds after the eye task: the dot holds at the far left, then the far right, 3 seconds each.")
+              .font(DSFont.footnote)
+              .foregroundStyle(Palette.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .tint(Palette.primary)
+
+        Text(
+          "Recorded only. It is not scored and does not change the result. On a phone the dot sits only a few degrees to each side, so this is an engineering measure and is not comparable to any roadside or clinical test."
+        )
+        .font(DSFont.footnote)
+        .foregroundStyle(Palette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+
+        if let hold = latestEyeMeasures?.lateralHold {
+          benchmarkRow("Measured on", hold.gazeSource == .calibrated ? "Calibrated gaze" : "Eye-in-head angles")
+          benchmarkRow("Saccade threshold used", degreesPerSecond(hold.saccadeVelocityThreshold))
+          lateralHoldRows("Left", hold.left)
+          lateralHoldRows("Right", hold.right)
+        } else {
+          Text("The latest capture did not record a lateral hold.")
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func lateralHoldRows(_ name: String, _ side: OcularLateralHoldSide?) -> some View {
+    benchmarkRow("\(name) dot from centre", degrees(side?.eccentricityDegrees))
+    benchmarkRow("\(name) coverage", percent(side?.coverage))
+    benchmarkRow("\(name) saccades", count(side?.saccadeCount))
+    benchmarkRow("\(name) velocity reversals", count(side?.velocitySignReversals))
+    benchmarkRow("\(name) drift (RMS)", degrees(side?.driftRMSDegrees))
   }
 
   /// The capture's measured noise floor and what it lets the saccade detector
