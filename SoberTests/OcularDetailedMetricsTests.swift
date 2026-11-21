@@ -552,11 +552,13 @@ final class OcularDetailedMetricsTests: XCTestCase {
   }
 
   func testCalibrationQualityPersistsAndVersionOneRecordsDecode() throws {
-    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 2)
+    // 3 since the saccade threshold follows the measured noise floor
+    // (`OcularNoiseFloorTests`).
+    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 3)
     let model = EyeModel()
     let summary = summarize(model.samples(), calibration: calibration(model))
     let detailed = try XCTUnwrap(summary.detailed)
-    XCTAssertEqual(detailed.version, 2)
+    XCTAssertEqual(detailed.version, 3)
     XCTAssertNotNil(detailed.calibration)
     let data = try JSONEncoder().encode(detailed)
     XCTAssertEqual(try JSONDecoder().decode(OcularDetailedMetrics.self, from: data), detailed)

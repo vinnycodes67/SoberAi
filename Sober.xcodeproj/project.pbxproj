@@ -187,6 +187,7 @@
 		9CDF76D1EE7AA3B9E367503D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB3617C72DF6BA3AF37764DF /* OnboardingView.swift */; };
 		9CEF905752FE1B818D84C14E /* CurfewCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7999B36252FF36F412C6AA7A /* CurfewCopy.swift */; };
 		9DBE5A8CA3BCA27B3DEB32F7 /* GuardianModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C8CC181D5834CDC8CC2408 /* GuardianModeTests.swift */; };
+		9F106F4EDABF66D69CF5DB31 /* OcularNoiseFloorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93F4F02450B072220DE885D /* OcularNoiseFloorTests.swift */; };
 		9FBBC3C1D289ED3F396F0941 /* ScreenGazeGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 499043B872990F3B7CC57740 /* ScreenGazeGeometry.swift */; };
 		A0C22C75DAD88185B1123392 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FBBCE118D97B8673EAF99397 /* PrivacyInfo.xcprivacy */; };
 		A1071C9EAA96BB9754B1EA72 /* CurfewLiveActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69F84FFD58288F22C52D4F66 /* CurfewLiveActivityController.swift */; };
@@ -503,6 +504,7 @@
 		E4FEFFB98D7564B843351EA3 /* OcularSignalAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularSignalAnalyzer.swift; sourceTree = "<group>"; };
 		E5A5CBFA36F7564C54712B91 /* CalibratedGazeMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibratedGazeMetricsTests.swift; sourceTree = "<group>"; };
 		E5D0277C1F1057B474837F2C /* Sober.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Sober.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E93F4F02450B072220DE885D /* OcularNoiseFloorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularNoiseFloorTests.swift; sourceTree = "<group>"; };
 		E9BA80697DD7069CEE95350D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E9CEE37C8964AF05459CDA9F /* CheckHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckHistoryStore.swift; sourceTree = "<group>"; };
 		EB3617C72DF6BA3AF37764DF /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
@@ -569,6 +571,7 @@
 				17C93C19D2DFBA53C1B97033 /* OcularAndTaskTests.swift */,
 				0654C6469163FB6D2D926CB8 /* OcularCalibrationTests.swift */,
 				13D80CAAAC591D7A0CE79C8C /* OcularDetailedMetricsTests.swift */,
+				E93F4F02450B072220DE885D /* OcularNoiseFloorTests.swift */,
 				BD193D291F9D389951B550D1 /* OnboardingRiskTests.swift */,
 				F5CE17DDAF1811BF0F4C6C18 /* PersistenceFoundationTests.swift */,
 				1B2572C8D23C3C12C50A9A14 /* ReactionMetricsTests.swift */,
@@ -1458,6 +1461,7 @@
 				FABC36E95F69798E797ADD9A /* OcularAndTaskTests.swift in Sources */,
 				37AE1D20318F78AE2952D3CC /* OcularCalibrationTests.swift in Sources */,
 				5A1C42C635CA283A242CE885 /* OcularDetailedMetricsTests.swift in Sources */,
+				9F106F4EDABF66D69CF5DB31 /* OcularNoiseFloorTests.swift in Sources */,
 				1D4BDDF59794DB3265604243 /* OnboardingRiskTests.swift in Sources */,
 				FC0446B060F94C806FA23A8C /* PersistenceFoundationTests.swift in Sources */,
 				43641845D59D8E7E649C1984 /* ReactionMetricsTests.swift in Sources */,

@@ -52,6 +52,7 @@ Use a Face ID iPhone, with the internal build for the model items.
 | 1.14 | Calibration timing, `OcularCalibrationSchedule` (1.0 s a point, last 0.6 s scored) | On careful runs "Calibration points used" should be 5 of 5. Watch the first dot: the camera starts when you press Begin, so its unscored 0.4 s also has to cover the camera finding your face. | If the first point is regularly lost, the camera start is eating it: lengthen the lead-in rather than the scored window, and re-state the task length (see 2.6) |
 | 1.15 | Calibration to protocol hand-over, `OcularTaskView.start` | After the fifth dot the protocol starts with a restarted capture, exactly as it did before calibration existed. Check the preview does not visibly freeze for long, that the centre dot is steady by the time you look at it, and that the 3 s recovery screen does not appear on a good run. | Record how long the face takes to come back. Keeping the session running across the hand-over would remove the gap, but it changes how the first frames of the scored protocol are captured, so decide it with real numbers |
 | 1.16 | Calibrated pursuit and fixation measures and `smoothnessRiskV2`, `OcularCalibratedGazeAnalyzer.swift` (internal build, recorded only) | Needs 1.11 and 1.13 right first. Run the eye task three ways and note the "Calibrated gaze (latest capture)" card each time: (a) following the dot smoothly: gain should be near 1, time in smooth pursuit high, catch-up saccades near 0 per s; (b) following in deliberate jumps: catch-up saccades should rise and time in smooth pursuit fall; (c) staring at the centre: calibration fails, so the card must say "Not measured", never show numbers. | If (a) shows many catch-up saccades or saccades during fixation, the camera's frame noise is being read as saccades: record the numbers and see 1.17 before touching a weight. Every weight in `OcularSmoothnessRiskV2` is a guess; do not tune one on fewer than a few dozen real captures |
+| 1.17 | Measured noise floor and adaptive saccade threshold, `OcularDetailedAnalyzer.noiseFloor` (`noiseVelocityMultiplier` = 5, `largestSaccadeStillResolved` = 1.0°; internal build) | Run the eye task five times holding as still as you can, at arm's length and at about 30 cm, in good light and in dim light. Each time note, in both Research cards, "Gaze noise per frame (RMS)", "Gaze noise speed (RMS)", "Saccade threshold used", "Smallest saccade it can see" and "Saccade measures". These are the first real numbers for how noisy ARKit gaze is. On a still run, "Saccades during fixation" and catch-up saccades should be near zero. | If nearly every capture reads "Degraded: too noisy", the camera cannot resolve sub-degree saccades on this protocol and that is the finding: record the noise numbers, do not lower the multiplier to make it go away. If still runs show many saccades at a raised threshold, real noise has a heavier tail than the Gaussian the multiplier was chosen on: record it and raise `noiseVelocityMultiplier` |
 
 ## 2. Not built (open work, in priority order)
 
@@ -244,6 +245,55 @@ Use a Face ID iPhone, with the internal build for the model items.
     full protocol's.
   - A saccade to the pursuit start later than 0.4 s after the phase begins
     is counted as a catch-up saccade.
+- **2.6c Measured noise floor.** *Built 2026-11-20, recorded only.* The
+  saccade threshold was a fixed 30 deg/s whatever the camera's noise. Each
+  capture now estimates its own gaze noise while the target holds still,
+  from the protocol's fixation phase pooled with the calibration's centre
+  point (`OcularCalibration.eyeInHeadCentreNoise`, `calibratedCentreNoise`:
+  numbers, the calibration samples are still discarded): position noise per
+  frame in degrees RMS and the RMS speed of the filtered gaze in deg/s, by
+  medians so a few real saccades do not count. The capture's I-VT threshold
+  is `max(30 deg/s, noiseVelocityMultiplier x noise velocity)`. It is
+  estimated twice, once for the eye-in-head gaze of 2.5 and once for the
+  calibrated gaze of 2.6b, stored as `OcularNoiseFloor` in the detailed
+  metrics and in `CaptureTelemetry` (`eyeInHeadGazeNoise`,
+  `calibratedGazeNoise`), and shown on the Research screen. When threshold x
+  one frame is over 1.0° the capture cannot resolve sub-degree saccades: its
+  detailed saccade measures are marked degraded
+  (`OcularDetailedMetrics.saccadeMeasuresDegraded`) and `smoothnessRiskV2`
+  is nil. That is for the detailed measures only: the capture's verdict,
+  `isUsable`, `smoothnessRisk`, `ScreeningEngine` and baselines do not read
+  it (`testANoisyCaptureIsDegradedForDetailedMeasuresOnly`).
+  `OcularDetailedMetrics.currentVersion` is now **3** and
+  `OcularCalibratedGazeMetrics.currentVersion` **2**; older records decode.
+  Tests: `OcularNoiseFloorTests` (the estimate, real saccades not counted as
+  noise, the threshold rule, noise no longer read as saccades, real steps
+  still seen, degraded for detailed measures only, the calibration centre
+  point, pooling, versions and older records) and `NoiseFloorTelemetryTests`
+  (`testTheNoiseEstimateIsStoredInTheCapturesTelemetry`). One existing
+  assertion changed with it: the version pin in
+  `testCalibrationQualityPersistsAndVersionOneRecordsDecode` went from 2 to
+  3. **Needs a Face ID iPhone:** 1.17.
+
+  **Found on synthetic gaze:** with the adaptive threshold a perfect
+  follower shows no false saccades at any noise level tried (0.15° to 0.5°
+  a frame per axis). Per-axis noise above roughly 0.22° a frame at 60 Hz
+  puts the threshold over 60 deg/s, which is where sub-degree saccades stop
+  being resolvable.
+
+  **Still guesses:**
+  - `noiseVelocityMultiplier` = 5, chosen so simulated Gaussian noise
+    crosses the threshold about 5 times per million intervals. Real noise is
+    not Gaussian.
+  - `filteredNoiseRMSOverMedian` = 1.55, from the same simulation.
+  - `largestSaccadeStillResolved` = 1.0°, and "threshold x one frame" as the
+    smallest saccade a capture can see.
+  - `minimumNoiseIntervals` = 20.
+  - Three seconds of fixation put the estimate within about a tenth of
+    itself, so a capture near the limit can land either side of it.
+  - The estimate cannot tell camera noise from an eye that is itself
+    unsteady. Both raise the threshold, so an unsteady eye partly hides its
+    own small saccades. BCEA and position error do not have this problem.
 - **2.7 Outlier sessions.** Ineligible sessions are excluded, but there's no
   statistical outlier rule and no allowance for people improving with
   practice over their first sessions.

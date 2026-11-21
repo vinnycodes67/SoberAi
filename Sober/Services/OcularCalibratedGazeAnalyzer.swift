@@ -167,7 +167,16 @@ extension OcularDetailedAnalyzer {
         leftX: x, leftY: y, rightX: x, rightY: y, segment: segment))
     }
     guard !points.isEmpty else { return nil }
-    let track = Track(points: points, unitsToDegrees: 1)
+    var track = Track(points: points, unitsToDegrees: 1)
+
+    // This gaze has its own noise, usually more than the eye-in-head angles:
+    // it carries the head pose's noise too. Same rule, its own threshold.
+    let noise = Self.noiseFloor(
+      Self.pooled(
+        Self.noiseEstimate(track: track) { $0.phase == .fixation },
+        calibration.calibratedCentreNoise),
+      frameSeconds: Self.median(Self.positiveIntervals(samples)))
+    if let noise { track.detectSaccades(threshold: noise.saccadeVelocityThreshold) }
 
     // Each usable sample stands for the time to the next one in its phase,
     // capped so a dropout is never credited as observed.
@@ -233,9 +242,14 @@ extension OcularDetailedAnalyzer {
       fixation: fixation,
       horizontalPursuit: horizontal,
       verticalPursuit: vertical,
-      smoothnessRiskV2: OcularSmoothnessRiskV2.risk(
-        variant: variant, fixation: fixation, horizontal: horizontal, vertical: vertical)
-        .flatMap(Self.finite))
+      // Too noisy to see sub-degree saccades: v2 leans on saccade counts, so
+      // it is left unmeasured rather than guessed.
+      smoothnessRiskV2: noise?.resolvesSubDegreeSaccades == false
+        ? nil
+        : OcularSmoothnessRiskV2.risk(
+          variant: variant, fixation: fixation, horizontal: horizontal, vertical: vertical)
+          .flatMap(Self.finite),
+      noiseFloor: noise)
   }
 
   private func calibratedPursuit(

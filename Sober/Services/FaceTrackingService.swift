@@ -275,7 +275,10 @@ final class FaceTrackingService: NSObject, ObservableObject {
     assessment = CaptureAssessment.assess(
       summary.quality, image: telemetry.averageImage, calibration: eyeCalibration?.metrics)
     eyeCalibration = nil
-    return summary.with(telemetry: telemetry.summary(verdict: assessment.verdict))
+    var captureTelemetry = telemetry.summary(verdict: assessment.verdict)
+    captureTelemetry.eyeInHeadGazeNoise = summary.detailed?.noiseFloor
+    captureTelemetry.calibratedGazeNoise = summary.detailed?.calibratedGaze?.noiseFloor
+    return summary.with(telemetry: captureTelemetry)
   }
 
   /// Builds a summary for an ocular protocol that never produced measurements

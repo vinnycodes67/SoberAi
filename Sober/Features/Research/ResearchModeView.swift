@@ -190,6 +190,7 @@ struct ResearchModeView: View {
           benchmarkRow(
             "Closed / head moved / low confidence",
             "\(percent(metrics.validity.eyesClosed)) / \(percent(metrics.validity.headMoved)) / \(percent(metrics.validity.lowConfidence))")
+          noiseRows(metrics.noiseFloor)
           if let screen = metrics.screenGaze {
             benchmarkRow("Gaze on screen", percent(screen.onScreenFraction))
             benchmarkRow("Viewing distance (median)", centimetres(screen.medianViewingDistanceMetres))
@@ -256,6 +257,7 @@ struct ResearchModeView: View {
             "Smoothness risk v2 (recorded only)", ratio(summary.detailed?.calibratedGaze?.smoothnessRiskV2))
           if let gaze = summary.detailed?.calibratedGaze {
             benchmarkRow("Viewing distance used", centimetres(gaze.viewingDistanceMetres))
+            noiseRows(gaze.noiseFloor)
             benchmarkRow("Fixation area (BCEA)", squareDegrees(gaze.fixation?.bceaSquareDegrees))
             benchmarkRow("Saccades during fixation", perSecond(gaze.fixation?.intrusiveSaccadesPerSecond))
             if summary.protocolVariant == .full {
@@ -275,6 +277,20 @@ struct ResearchModeView: View {
         }
       }
     }
+  }
+
+  /// The capture's measured noise floor and what it lets the saccade detector
+  /// see (HANDOFF 2.6c). "Degraded" here is about these recorded measures
+  /// only; it does not change the capture's verdict or the result.
+  @ViewBuilder
+  private func noiseRows(_ floor: OcularNoiseFloor?) -> some View {
+    benchmarkRow("Gaze noise per frame (RMS)", degrees(floor?.positionRMSDegrees))
+    benchmarkRow("Gaze noise speed (RMS)", degreesPerSecond(floor?.velocityRMSDegreesPerSecond))
+    benchmarkRow("Saccade threshold used", degreesPerSecond(floor?.saccadeVelocityThreshold))
+    benchmarkRow("Smallest saccade it can see", degrees(floor?.smallestResolvableSaccadeDegrees))
+    benchmarkRow(
+      "Saccade measures",
+      floor.map { $0.resolvesSubDegreeSaccades ? "Usable" : "Degraded: too noisy" } ?? "Noise not measured")
   }
 
   @ViewBuilder
@@ -306,6 +322,10 @@ struct ResearchModeView: View {
 
   private func squareDegrees(_ value: Double?) -> String {
     value.map { String(format: "%.2f deg²", $0) } ?? "Not measured"
+  }
+
+  private func degreesPerSecond(_ value: Double?) -> String {
+    value.map { String(format: "%.0f°/s", $0) } ?? "Not measured"
   }
 
   private func perSecond(_ value: Double?) -> String {

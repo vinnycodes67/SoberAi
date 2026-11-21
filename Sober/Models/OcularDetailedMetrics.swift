@@ -30,11 +30,16 @@ enum OcularSampleValidity: String, Codable, CaseIterable, Sendable {
 /// is nil rather than zero, so an absent measurement can never read as a
 /// perfect or terrible one.
 struct OcularDetailedMetrics: Codable, Equatable, Sendable {
+  /// 3: saccades are cut at the capture's own threshold, `max(30 deg/s,
+  /// noiseVelocityMultiplier x measured noise velocity)`, recorded in
+  /// `noiseFloor`. Versions 1 and 2 always used 30 deg/s, so every saccade
+  /// count and everything built on one can differ on a noisy capture.
+  ///
   /// 2: pursuit gain takes its gaze-to-screen scale from follow-the-dot
   /// calibration when that passed its quality bar, and from the saccade phase
   /// only otherwise (`OcularPursuitMetrics.gainScaleSource` says which).
   /// Version 1 always used the saccade phase.
-  static let currentVersion = 2
+  static let currentVersion = 3
 
   /// Bumped whenever a definition or threshold changes, so values recorded
   /// under different rules are never pooled.
@@ -65,6 +70,40 @@ struct OcularDetailedMetrics: Codable, Equatable, Sendable {
   /// degrees, with `smoothnessRiskV2`. Recorded only. Nil unless calibration
   /// met its quality bar, and for captures recorded before it existed.
   var calibratedGaze: OcularCalibratedGazeMetrics? = nil
+  /// Measured noise of the eye-in-head gaze the measures above are built on,
+  /// and the saccade threshold it set. Nil for versions 1 and 2, and when the
+  /// capture had too little steady gaze to estimate it (the threshold is then
+  /// the fixed 30 deg/s).
+  var noiseFloor: OcularNoiseFloor? = nil
+
+  /// The capture's noise is too high to resolve sub-degree saccades, so the
+  /// saccade measures in this record are not to be trusted. Detailed measures
+  /// only: the capture's verdict, `isUsable` and the score do not read this.
+  var saccadeMeasuresDegraded: Bool { noiseFloor?.resolvesSubDegreeSaccades == false }
+}
+
+/// How noisy one capture's gaze was while the target held still, estimated
+/// from the fixation phase and the calibration's centre point, and what that
+/// lets the saccade detector see (HANDOFF 2.6c). Derived numbers only.
+///
+/// It cannot tell camera noise from an eye that is itself unsteady: both
+/// raise it.
+struct OcularNoiseFloor: Codable, Equatable, Sendable {
+  /// Frame-to-frame position noise, both axes together, degrees RMS.
+  var positionRMSDegrees: Double
+  /// RMS speed of the filtered gaze signal the saccade detector thresholds.
+  var velocityRMSDegreesPerSecond: Double
+  /// Steady intervals the estimate came from.
+  var intervalCount: Int
+  /// `max(30, OcularDetailedAnalyzer.noiseVelocityMultiplier x velocity
+  /// noise)`: the I-VT threshold this capture's saccades were cut with.
+  var saccadeVelocityThreshold: Double
+  /// That threshold times one frame, and never under the minimum amplitude:
+  /// a smaller eye movement cannot cross the threshold.
+  var smallestResolvableSaccadeDegrees: Double
+  /// False when the smallest resolvable saccade is over
+  /// `OcularDetailedAnalyzer.largestSaccadeStillResolved` degrees.
+  var resolvesSubDegreeSaccades: Bool
 }
 
 /// Engineering measures on calibrated, head-free gaze (HANDOFF 2.6b).
@@ -80,7 +119,10 @@ struct OcularDetailedMetrics: Codable, Equatable, Sendable {
 /// little usable gaze.
 struct OcularCalibratedGazeMetrics: Codable, Equatable, Sendable {
   /// Bumped when a definition or threshold in this block changes.
-  static let currentVersion = 1
+  /// 2: saccades are cut at the capture's own noise-set threshold
+  /// (`noiseFloor`), and `smoothnessRiskV2` is nil when that noise is too
+  /// high to resolve sub-degree saccades. Version 1 always used 30 deg/s.
+  static let currentVersion = 2
 
   var version: Int
   /// Protocol samples with usable calibrated gaze.
@@ -92,8 +134,11 @@ struct OcularCalibratedGazeMetrics: Codable, Equatable, Sendable {
   var verticalPursuit: OcularCalibratedPursuitMetrics?
   /// 0 to 1, higher is less smooth. Recorded beside `smoothnessRisk` (v1) and
   /// never scored; its weights are engineering guesses
-  /// (`OcularSmoothnessRiskV2`). Nil when any measure it needs is missing.
+  /// (`OcularSmoothnessRiskV2`). Nil when any measure it needs is missing,
+  /// and when `noiseFloor` says sub-degree saccades cannot be resolved.
   var smoothnessRiskV2: Double?
+  /// Measured noise of the calibrated gaze this block is built on.
+  var noiseFloor: OcularNoiseFloor? = nil
 }
 
 struct OcularCalibratedFixationMetrics: Codable, Equatable, Sendable {

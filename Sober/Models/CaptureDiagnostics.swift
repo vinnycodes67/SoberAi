@@ -151,6 +151,12 @@ struct CaptureTelemetry: Codable, Equatable, Sendable {
   /// millimetres used the fallback density. Nil for captures recorded before
   /// screen gaze existed, or when no display could be read.
   var displayIsKnownModel: Bool? = nil
+  /// Measured gaze noise for this capture and the saccade threshold it set:
+  /// the eye-in-head gaze, and the calibrated screen gaze when calibration
+  /// met its bar. Nil for captures recorded before it existed and when there
+  /// was too little steady gaze to estimate it.
+  var eyeInHeadGazeNoise: OcularNoiseFloor? = nil
+  var calibratedGazeNoise: OcularNoiseFloor? = nil
 
   var detectionRate: Double {
     framesObserved > 0 ? Double(framesWithFace) / Double(framesObserved) : 0

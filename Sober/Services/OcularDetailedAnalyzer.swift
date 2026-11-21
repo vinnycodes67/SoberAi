@@ -51,9 +51,36 @@ struct OcularDetailedAnalyzer: Sendable {
   /// two-point difference of median-of-3 filtered gaze, which drops one-frame
   /// spikes without smearing a saccade across the 33 ms a central difference
   /// would at 60 Hz.
+  ///
+  /// This is the floor. A capture whose measured gaze noise is high raises
+  /// its own threshold above it (`noiseFloor`).
   static let saccadeVelocityThreshold = 30.0
   /// Movements smaller than this, in degrees, are treated as noise.
   static let minimumSaccadeAmplitude = 0.5
+
+  // MARK: Noise floor
+
+  /// ENGINEERING GUESS (HANDOFF 1.17): a capture's saccade threshold is
+  /// `max(saccadeVelocityThreshold, noiseVelocityMultiplier x noise
+  /// velocity)`. Simulated Gaussian noise crosses five times its own RMS
+  /// speed in about 5 intervals per million, which is well under one false
+  /// saccade a capture. Real camera noise is not Gaussian and has not been
+  /// measured.
+  static let noiseVelocityMultiplier = 5.0
+  /// Fewer steady intervals than this is not a noise estimate.
+  static let minimumNoiseIntervals = 20
+  /// ENGINEERING GUESS: the smallest saccade a capture can see is its
+  /// threshold times one frame. When that is larger than this many degrees
+  /// the capture cannot resolve sub-degree saccades, and its detailed saccade
+  /// measures are marked degraded.
+  static let largestSaccadeStillResolved = 1.0
+  /// RMS speed over median speed for pure noise through this file's filter
+  /// (median of 3, then a two-point difference). Found by simulating
+  /// Gaussian noise: 1.55. It turns the median speed of a steady eye, which
+  /// a few real saccades do not move, into the noise's RMS speed. (An
+  /// unfiltered Rayleigh speed would give 1.20; the median filter leaves many
+  /// near-zero steps, which pulls the median down.)
+  static let filteredNoiseRMSOverMedian = 1.55
 
   // MARK: Phases
 
@@ -94,8 +121,19 @@ struct OcularDetailedAnalyzer: Sendable {
     guard !protocolSamples.isEmpty else { return nil }
 
     let labels = Self.labels(for: protocolSamples)
-    let track = Track(samples: protocolSamples, labels: labels)
+    var track = Track(samples: protocolSamples, labels: labels)
     let phases = Self.phases(for: variant)
+
+    // How noisy this capture's gaze was while the target held still, and the
+    // saccade threshold that noise allows. Everything below that counts
+    // saccades uses it.
+    let frame = Self.median(Self.positiveIntervals(protocolSamples))
+    let noise = Self.noiseFloor(
+      Self.pooled(
+        Self.noiseEstimate(track: track) { $0.phase == .fixation },
+        calibration?.eyeInHeadCentreNoise),
+      frameSeconds: frame)
+    if let noise { track.detectSaccades(threshold: noise.saccadeVelocityThreshold) }
 
     let validTime = Self.validTime(samples: protocolSamples, labels: labels)
     var coverage = OcularPhaseCoverage()
@@ -176,7 +214,8 @@ struct OcularDetailedAnalyzer: Sendable {
       screenGaze: screenGazeMetrics(samples: protocolSamples, labels: labels),
       calibration: calibration?.metrics,
       calibratedGaze: calibratedGazeMetrics(
-        samples: protocolSamples, labels: labels, variant: variant, calibration: calibration)
+        samples: protocolSamples, labels: labels, variant: variant, calibration: calibration),
+      noiseFloor: noise
     )
   }
 
@@ -306,6 +345,10 @@ struct OcularDetailedAnalyzer: Sendable {
     var events: [Event] = []
     /// Interval k is inside or within two intervals of a saccade.
     var nearSaccade: [Bool] = []
+    /// Degrees per unit of `x` and `y`.
+    private(set) var unitsToDegrees = OcularDetailedAnalyzer.degreesPerGazeUnit
+    /// The I-VT threshold `events` were cut with, deg/s.
+    private(set) var velocityThreshold = OcularDetailedAnalyzer.saccadeVelocityThreshold
 
     init(samples: [OcularSample], labels: [OcularSampleValidity]) {
       var segment = 0
@@ -334,6 +377,7 @@ struct OcularDetailedAnalyzer: Sendable {
     }
 
     private mutating func finish(unitsToDegrees: Double) {
+      self.unitsToDegrees = unitsToDegrees
       let count = points.count
       guard count > 0 else { return }
 
@@ -364,17 +408,26 @@ struct OcularDetailedAnalyzer: Sendable {
         intervalVY[k] = vy
         intervalSpeed[k] = hypot(vx, vy) * unitsToDegrees
       }
+      detectSaccades(threshold: OcularDetailedAnalyzer.saccadeVelocityThreshold)
+    }
 
+    /// Cuts the saccades again at `threshold` deg/s. Velocities are not
+    /// touched, so this can follow a noise estimate made from them.
+    mutating func detectSaccades(threshold: Double) {
+      velocityThreshold = threshold
+      events = []
+      let intervals = intervalSpeed.count
+      nearSaccade = Array(repeating: false, count: intervals)
       var k = 0
       while k < intervals {
-        guard let speed = intervalSpeed[k], speed >= OcularDetailedAnalyzer.saccadeVelocityThreshold
+        guard let speed = intervalSpeed[k], speed >= threshold
         else {
           k += 1
           continue
         }
         var last = k
         while last + 1 < intervals, let next = intervalSpeed[last + 1],
-          next >= OcularDetailedAnalyzer.saccadeVelocityThreshold
+          next >= threshold
         {
           last += 1
         }
@@ -393,6 +446,101 @@ struct OcularDetailedAnalyzer: Sendable {
     }
   }
 
+  // MARK: - Noise floor
+
+  /// Gaze noise while the target held still. Derived numbers only.
+  struct NoiseEstimate: Equatable, Sendable {
+    /// Frame-to-frame position noise, both axes together, degrees RMS.
+    var positionRMSDegrees: Double
+    /// RMS speed of the filtered gaze the saccade detector thresholds, deg/s.
+    var velocityRMSDegreesPerSecond: Double
+    var intervalCount: Int
+  }
+
+  /// Noise over the track's intervals whose two points both pass `included`.
+  /// Medians throughout, so the few real saccades of a steady eye do not
+  /// count as noise. Nil from fewer than `minimumNoiseIntervals`.
+  static func noiseEstimate(track: Track, where included: (Point) -> Bool) -> NoiseEstimate? {
+    var speeds: [Double] = []
+    var stepsX: [Double] = []
+    var stepsY: [Double] = []
+    for k in track.intervalSpeed.indices {
+      guard let speed = track.intervalSpeed[k], included(track.points[k]), included(track.points[k + 1])
+      else { continue }
+      speeds.append(speed)
+      stepsX.append(abs(track.points[k + 1].x - track.points[k].x) * track.unitsToDegrees)
+      stepsY.append(abs(track.points[k + 1].y - track.points[k].y) * track.unitsToDegrees)
+    }
+    guard speeds.count >= minimumNoiseIntervals, let speed = median(speeds),
+      let stepX = median(stepsX), let stepY = median(stepsY)
+    else { return nil }
+    // A step between two frames carries both frames' noise: sigma * sqrt(2).
+    // 1.4826 x the median absolute step is the step's standard deviation.
+    let sigmaX = 1.4826 * stepX / 2.0.squareRoot()
+    let sigmaY = 1.4826 * stepY / 2.0.squareRoot()
+    guard let position = finite(hypot(sigmaX, sigmaY)), let velocity = finite(speed * filteredNoiseRMSOverMedian)
+    else { return nil }
+    return NoiseEstimate(
+      positionRMSDegrees: position, velocityRMSDegreesPerSecond: velocity, intervalCount: speeds.count)
+  }
+
+  /// The same estimate from a run of positions held on one still target,
+  /// `unitsToDegrees` degrees per unit. For the calibration's centre point,
+  /// whose samples are gone by the time the protocol is analysed.
+  static func steadyNoise(
+    times: [Double], xs: [Double], ys: [Double], unitsToDegrees: Double
+  ) -> NoiseEstimate? {
+    guard times.count == xs.count, times.count == ys.count else { return nil }
+    var points: [Point] = []
+    var segment = 0
+    for index in times.indices where times[index].isFinite && xs[index].isFinite && ys[index].isFinite {
+      if let last = points.last {
+        let gap = times[index] - last.t
+        if gap <= 0 { continue }
+        if gap > maximumGapSeconds { segment += 1 }
+      }
+      points.append(Point(
+        t: times[index], phase: .calibration, x: xs[index], y: ys[index],
+        leftX: xs[index], leftY: ys[index], rightX: xs[index], rightY: ys[index], segment: segment))
+    }
+    return noiseEstimate(track: Track(points: points, unitsToDegrees: unitsToDegrees)) { _ in true }
+  }
+
+  /// Two estimates as one, each weighted by the intervals behind it.
+  static func pooled(_ first: NoiseEstimate?, _ second: NoiseEstimate?) -> NoiseEstimate? {
+    guard let first else { return second }
+    guard let second else { return first }
+    let a = Double(first.intervalCount)
+    let b = Double(second.intervalCount)
+    guard a + b > 0 else { return nil }
+    func together(_ x: Double, _ y: Double) -> Double { ((a * x * x + b * y * y) / (a + b)).squareRoot() }
+    return NoiseEstimate(
+      positionRMSDegrees: together(first.positionRMSDegrees, second.positionRMSDegrees),
+      velocityRMSDegreesPerSecond: together(
+        first.velocityRMSDegreesPerSecond, second.velocityRMSDegreesPerSecond),
+      intervalCount: first.intervalCount + second.intervalCount)
+  }
+
+  /// The noise estimate with the saccade threshold it allows. Nil without an
+  /// estimate: the capture then keeps the fixed threshold and says nothing
+  /// about what it could resolve.
+  static func noiseFloor(_ estimate: NoiseEstimate?, frameSeconds: Double?) -> OcularNoiseFloor? {
+    guard let estimate, estimate.positionRMSDegrees.isFinite, estimate.velocityRMSDegreesPerSecond.isFinite
+    else { return nil }
+    let threshold = max(
+      saccadeVelocityThreshold, noiseVelocityMultiplier * estimate.velocityRMSDegreesPerSecond)
+    let frame = frameSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? (1.0 / 60)
+    let smallest = max(minimumSaccadeAmplitude, threshold * frame)
+    return OcularNoiseFloor(
+      positionRMSDegrees: estimate.positionRMSDegrees,
+      velocityRMSDegreesPerSecond: estimate.velocityRMSDegreesPerSecond,
+      intervalCount: estimate.intervalCount,
+      saccadeVelocityThreshold: threshold,
+      smallestResolvableSaccadeDegrees: smallest,
+      // A hair of tolerance: 30 deg/s at 30 Hz is one degree exactly.
+      resolvesSubDegreeSaccades: smallest <= largestSaccadeStillResolved + 1e-6)
+  }
+
   // MARK: - Fixation
 
   private func fixationMetrics(track: Track, coverage: Double) -> OcularFixationMetrics {
@@ -407,7 +555,7 @@ struct OcularDetailedAnalyzer: Sendable {
     var previous: Int?
     for index in indices {
       if let prior = previous, prior + 1 == index, let speed = track.intervalSpeed[prior],
-        speed < Self.saccadeVelocityThreshold, let start = runStart
+        speed < track.velocityThreshold, let start = runStart
       {
         let length = track.points[index].t - start
         longest = max(longest ?? 0, length)

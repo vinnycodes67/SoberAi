@@ -32,6 +32,12 @@ struct OcularCalibration: Equatable, Sendable {
   /// The display's density, which turns screen points into millimetres and so
   /// into degrees. Nil when the display could not be read.
   var pointsPerMillimetre: Double? = nil
+  /// Gaze noise while the person held the last, centre point: the eye-in-head
+  /// gaze in approximate degrees, and the calibrated screen gaze in degrees.
+  /// Numbers, not samples. Pooled with the protocol's fixation phase to set
+  /// each capture's saccade threshold (`OcularDetailedAnalyzer.noiseFloor`).
+  var eyeInHeadCentreNoise: OcularDetailedAnalyzer.NoiseEstimate? = nil
+  var calibratedCentreNoise: OcularDetailedAnalyzer.NoiseEstimate? = nil
 }
 
 /// Fits `OcularCalibration` from the calibration step's samples.
@@ -100,17 +106,53 @@ enum OcularCalibrationFitter {
 
     var eyeInHead = [[(x: Double, y: Double)]](repeating: [], count: schedule.points.count)
     var screen = [[Scored]](repeating: [], count: schedule.points.count)
+    // The last point is the centre, where the protocol's fixation begins. Its
+    // scored samples, in time order, give a first reading of gaze noise.
+    let centre = schedule.points.count - 1
+    var centreEye: (times: [Double], xs: [Double], ys: [Double]) = ([], [], [])
+    var centreScreen: (times: [Double], xs: [Double], ys: [Double], distances: [Double]) = ([], [], [], [])
     for (sample, label) in zip(calibration, labels) where label == .valid {
       let elapsed = sample.timestamp - startedAt
       guard let index = schedule.pointIndex(at: elapsed), schedule.isScored(at: elapsed) else { continue }
-      eyeInHead[index].append((
-        (sample.leftGazeX + sample.rightGazeX) / 2, (sample.leftGazeY + sample.rightGazeY) / 2))
+      let eyeX = (sample.leftGazeX + sample.rightGazeX) / 2
+      let eyeY = (sample.leftGazeY + sample.rightGazeY) / 2
+      eyeInHead[index].append((eyeX, eyeY))
+      if index == centre {
+        centreEye.times.append(sample.timestamp)
+        centreEye.xs.append(eyeX)
+        centreEye.ys.append(eyeY)
+      }
       if let x = sample.screenGazeX, let y = sample.screenGazeY,
         let distance = sample.screenViewingDistanceMetres,
         x.isFinite, y.isFinite, distance.isFinite, distance > 0
       {
         screen[index].append(Scored(gazeX: x, gazeY: y, distance: distance))
+        if index == centre {
+          centreScreen.times.append(sample.timestamp)
+          centreScreen.xs.append(x)
+          centreScreen.ys.append(y)
+          centreScreen.distances.append(distance)
+        }
       }
+    }
+    let eyeInHeadCentreNoise = OcularDetailedAnalyzer.steadyNoise(
+      times: centreEye.times, xs: centreEye.xs, ys: centreEye.ys,
+      unitsToDegrees: OcularDetailedAnalyzer.degreesPerGazeUnit)
+
+    /// The centre point's screen gaze through `map`, as degrees.
+    func calibratedCentreNoise(_ map: ScreenAffineMap?) -> OcularDetailedAnalyzer.NoiseEstimate? {
+      guard let map, let display, let field,
+        let distance = OcularDetailedAnalyzer.median(centreScreen.distances), distance > 0
+      else { return nil }
+      let metresPerPoint = 1 / display.pointsPerMillimetre / 1_000
+      var xs: [Double] = []
+      var ys: [Double] = []
+      for index in centreScreen.times.indices {
+        let mapped = map.apply(x: centreScreen.xs[index], y: centreScreen.ys[index])
+        xs.append(atan((mapped.x - Double(field.midX)) * metresPerPoint / distance) * 180 / .pi)
+        ys.append(atan((mapped.y - Double(field.midY)) * metresPerPoint / distance) * 180 / .pi)
+      }
+      return OcularDetailedAnalyzer.steadyNoise(times: centreScreen.times, xs: xs, ys: ys, unitsToDegrees: 1)
     }
 
     var eyeInHeadPoints: [Int: OcularDetailedAnalyzer.CalibrationPoint] = [:]
@@ -141,7 +183,9 @@ enum OcularCalibrationFitter {
           .filter { map == nil || indices.contains($0) }
           .compactMap { eyeInHeadPoints[$0] },
         field: field,
-        pointsPerMillimetre: display?.pointsPerMillimetre)
+        pointsPerMillimetre: display?.pointsPerMillimetre,
+        eyeInHeadCentreNoise: eyeInHeadCentreNoise,
+        calibratedCentreNoise: calibratedCentreNoise(map))
     }
 
     guard let field, let display, field.width > 0, field.height > 0,
