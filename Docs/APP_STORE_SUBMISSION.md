@@ -18,7 +18,7 @@ Read off the Release build:
 | Location | Not declared or initialized in public runtime; deferred Guardian source still links Core Location | boundary scan + launch log |
 | Notifications | Not declared | boundary scan |
 | Background modes | None | boundary scan |
-| Network endpoints | No Sober endpoint configured; ride/call/message actions open only after a tap | boundary scan + `NoNetworkInPublicBuildTests` |
+| Network endpoints | No Sober endpoint configured. Apple Maps (MapKit) only: address lookup after Find on Apple Maps, and map tiles for the saved place. Ride/call/message actions open only after a tap | boundary scan + `NoNetworkInPublicBuildTests` |
 | Third-party SDKs | None | boundary scan, no `Frameworks/` |
 | Privacy manifest | Present, no tracking, no collected data | `PrivacyInfo.xcprivacy` |
 | Required-reason APIs | `UserDefaults` (CA92.1), system boot time (35F9.1) | privacy manifest |
@@ -31,10 +31,20 @@ Read off the Release build:
 
 **Answer: "Data Not Collected".**
 
-Apple defines collection as transmitting data off the device. Sober transmits
-nothing: there is no account, no analytics, no crash reporter, no third-party
-SDK, and the only networking code in the app belongs to Guardian, which is not
-compiled into a reachable route in v1 and has no configured endpoint.
+Apple defines collection as transmitting data off the device in a way the
+developer or its third-party partners can access. Sober transmits nothing to
+itself or a partner: there is no account, no analytics, no crash reporter, no
+third-party SDK, and the only Sober networking code belongs to Guardian, which
+is not compiled into a reachable route in v1 and has no configured endpoint.
+
+The one request the public app makes is to Apple Maps through MapKit: the
+Safety Plan address, after the person taps Find on Apple Maps, and the map
+tiles for that place. Apple's App Privacy guidance names MapKit as an Apple
+framework and says "You are not responsible for disclosing data collected by
+Apple." Sober never receives that data, so the answer stays "Data Not
+Collected". The in-app Privacy Centre and the policy still describe it in an
+Apple Maps section, because people deserve to know even when the label does not
+require it.
 
 That answer is only true while it is true. If anything is ever transmitted —
 crash reporting included — the questionnaire, `PrivacyInfo.xcprivacy`, and the
@@ -113,6 +123,9 @@ with the trailing period for v1. The installed display name remains `Sober`.
 > it does not invent a comparison from missing camera data.
 >
 > There is no account, and the public app has no configured Sober server.
+> The only network use is Apple Maps: if the person taps Find on Apple Maps in
+> the Safety Plan, MapKit looks up that address and Home shows its map. No
+> Location permission is requested.
 > Measurements and camera frames are never uploaded to Sober. Camera frames are
 > used to find your eyes during a task and are never saved. Other app data may be
 > included in an iCloud or computer backup according to your Apple settings.

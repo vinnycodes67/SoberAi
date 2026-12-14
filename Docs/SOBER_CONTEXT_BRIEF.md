@@ -51,8 +51,11 @@ something and it collides with one of these, stop and say so.
 5. **The stimulus is instrument calibration, not design.** Colours, sizes, and
    timing of the reaction/tracking/gaze targets live in `StimulusPalette` and
    are pinned by tests. Changing them invalidates every stored baseline.
-6. **Nothing leaves the device.** No account, no analytics, no crash SDK, no
-   third-party SDKs, zero network calls in the public build.
+6. **Nothing leaves the device but an address, and only on request.** No
+   account, no analytics, no crash SDK, no third-party SDKs, no Sober server.
+   The public build's only network traffic is Apple Maps: finding the Safety
+   Plan address after the person taps Find on Apple Maps, and drawing that map.
+   Checks, results, and measurements never touch the network.
 7. **A result is not evidence.** It cannot be shared or exported as proof, and
    the app says so — someone can be pressured to run a check and show it.
 

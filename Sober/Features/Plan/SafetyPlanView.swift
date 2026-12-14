@@ -8,6 +8,15 @@ struct SafetyPlanView: View {
   @Binding var plan: SafetyPlan
   @Environment(\.dismiss) private var dismiss
   @State private var editing: ContactEditTarget?
+  @State private var placeLookup: PlaceLookupState = .idle
+  /// Swappable so tests and previews never reach Apple Maps.
+  var placeLocator: any HomePlaceLocating = AppleMapsHomePlaceLocator()
+
+  private enum PlaceLookupState: Equatable {
+    case idle
+    case searching
+    case failed(HomePlaceLookupError)
+  }
 
   private var safetyPlanFootnote: String {
     #if INTERNAL_BUILD
@@ -15,6 +24,84 @@ struct SafetyPlanView: View {
     #else
     "Ride booking and direct contact always require your tap."
     #endif
+  }
+
+  /// Confirms the typed address on Apple Maps, but only on request.
+  ///
+  /// The ride works from the typed address either way. Finding it on Apple
+  /// Maps lets the person see the exact place before they need it, and gives
+  /// Home its map. The button names what is sent, because it is the public
+  /// build's only network request.
+  @ViewBuilder
+  private var appleMapsPlace: some View {
+    if let place = plan.confirmedHomePlace {
+      VStack(alignment: .leading, spacing: DSSpace.xs) {
+        DSHomePlaceMap(place: place, placeName: plan.destinationDisplayName)
+        Text("Apple Maps: \(place.matchedAddress)")
+          .font(DSFont.footnoteStrong)
+          .foregroundStyle(DSPalette.textPrimary)
+          .fixedSize(horizontal: false, vertical: true)
+        Text("Not the right place? Edit the address and find it again.")
+          .font(DSFont.footnote)
+          .foregroundStyle(DSPalette.textMuted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.top, DSSpace.xxs)
+    } else {
+      VStack(alignment: .leading, spacing: DSSpace.xs) {
+        Button(action: findOnAppleMaps) {
+          HStack(spacing: DSSpace.xs) {
+            if placeLookup == .searching {
+              ProgressView().tint(DSPalette.textPrimary)
+            } else {
+              Image(systemName: "map")
+            }
+            Text(placeLookup == .searching ? "Finding on Apple Maps" : "Find on Apple Maps")
+          }
+        }
+        .buttonStyle(DSSecondaryButtonStyle())
+        .disabled(placeLookup == .searching)
+
+        Text(placeLookupNote)
+          .font(DSFont.footnote)
+          .foregroundStyle(DSPalette.textMuted)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.top, DSSpace.xxs)
+    }
+  }
+
+  private var placeLookupNote: String {
+    switch placeLookup {
+    case .failed(.notFound):
+      "Apple Maps could not find this address. Check the street and city. Rides still use it as typed."
+    case .failed(.unavailable):
+      "Apple Maps could not be reached. Try again when you are online. Rides still use the address as typed."
+    case .idle, .searching:
+      "Sends only this address to Apple Maps, so you can see the place and Home can show its map."
+    }
+  }
+
+  private func findOnAppleMaps() {
+    let address = plan.trimmedHomeAddress
+    guard !address.isEmpty, placeLookup != .searching else { return }
+    placeLookup = .searching
+    Task {
+      do {
+        let place = try await placeLocator.locate(address: address)
+        // The person may have kept typing while Apple Maps answered.
+        guard plan.trimmedHomeAddress == address else {
+          placeLookup = .idle
+          return
+        }
+        plan.homePlace = place
+        placeLookup = place == nil ? .failed(.notFound) : .idle
+      } catch let error as HomePlaceLookupError {
+        placeLookup = .failed(error)
+      } catch {
+        placeLookup = .failed(.unavailable)
+      }
+    }
   }
 
   var body: some View {
@@ -116,9 +203,9 @@ struct SafetyPlanView: View {
                 .submitLabel(.next)
                 .textFieldStyle(SoberTextFieldStyle())
 
-              // Most people name this one of four things. The address still has
-              // to be typed -- or filled from the Contacts card by iOS AutoFill,
-              // since the public build has no network to look addresses up with.
+              // Most people name this one of four things. The address is typed,
+              // or filled from the Contacts card by iOS AutoFill. Apple Maps only
+              // confirms it afterwards, and only when the person asks.
               HStack(spacing: DSSpace.xs) {
                 ForEach(["Home", "Dorm", "Campus", "Work"], id: \.self) { suggestion in
                   Button(suggestion) { plan.homeLabel = suggestion }
@@ -145,6 +232,9 @@ struct SafetyPlanView: View {
               }
 
               TextField("Full street address", text: $plan.homeAddress)
+                .onChange(of: plan.homeAddress) { _, _ in
+                  if placeLookup != .searching { placeLookup = .idle }
+                }
                 .textContentType(.fullStreetAddress)
                 .textInputAutocapitalization(.words)
                 .submitLabel(.done)
@@ -158,6 +248,10 @@ struct SafetyPlanView: View {
               )
               .font(DSFont.footnote)
               .foregroundStyle(plan.hasRideDestination ? Palette.textSecondary : Palette.warning)
+
+              if plan.hasRideDestination {
+                appleMapsPlace
+              }
             }
           }
 

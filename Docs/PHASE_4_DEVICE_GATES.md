@@ -106,14 +106,17 @@ has to use it.
 
 ## Connectivity
 
-Public v1 makes no network requests. These prove that claim rather than assume
-it.
+Public v1 has no Sober server. Its only requests go to Apple Maps: the address
+lookup after the person taps Find on Apple Maps, and the map tiles for that
+place. A check, its result, and every measurement work with no network. These
+prove that claim rather than assume it.
 
 | # | Case | Expected | Evidence |
 | --- | --- | --- | --- |
 | N1 | Airplane mode, whole journey | Everything works, no error, no spinner | recording |
 | N2 | Airplane mode from first launch | Onboarding and baseline work | recording |
-| N3 | Charles or a proxy across a full session | Zero outbound requests from the public build | proxy log |
+| N3 | Charles or a proxy across a full session | Only Apple Maps hosts, and only after Find on Apple Maps or while a saved map is on screen. Nothing during a check | proxy log |
+| N4 | Airplane mode with a saved Apple Maps place | Home still opens, the ride and contacts still work, the map area may be blank, no error blocks anything | recording |
 
 > N3 is the strongest evidence for the App Privacy answers. Retain the log.
 

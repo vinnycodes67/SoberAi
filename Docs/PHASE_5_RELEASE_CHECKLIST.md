@@ -42,7 +42,7 @@ Apple can prove validation, upload, processing, and TestFlight delivery.
 - [x] Closing examples leaves baseline at zero and History empty
 - [x] Privacy Center matches the archived permissions and data flow
 - [ ] Delete all local data followed by relaunch recreates no synthetic state
-- [ ] Airplane-mode journey completes without a network error
+- [ ] Airplane-mode journey completes without a network error (Find on Apple Maps may fail politely; nothing else needs the network)
 - [ ] Clean-device recording and screenshots retained
 
 ## Metadata and creative

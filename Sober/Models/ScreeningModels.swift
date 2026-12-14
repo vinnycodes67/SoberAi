@@ -389,6 +389,24 @@ enum GuardianContactIssue: String, CaseIterable, Sendable {
   }
 }
 
+/// Where Apple Maps placed the Safety Plan's drop-off address.
+///
+/// Saved on this iPhone only, and only after the person taps Find on Apple Maps.
+/// It holds nothing but address data: the lookup sends Apple Maps the typed
+/// address and nothing else, and the Privacy Centre promises exactly that.
+/// `NoNetworkInPublicBuildTests` pins the field list so a later change cannot
+/// quietly attach anything to it.
+struct HomePlace: Codable, Equatable, Sendable {
+  var latitude: Double
+  var longitude: Double
+  /// The address Apple Maps matched, shown so the person can confirm the place.
+  var matchedAddress: String
+  /// The exact trimmed address this place was found for. When the person edits
+  /// the address, the place no longer applies and the map disappears rather
+  /// than pointing a ride at the old destination.
+  var lookedUpAddress: String
+}
+
 struct SafetyPlan: Codable, Equatable, Sendable {
   /// Enough for a household and a friend or two. Past this the "More contacts"
   /// list on a result stops being something you can scan at 2am.
@@ -413,6 +431,8 @@ struct SafetyPlan: Codable, Equatable, Sendable {
   /// The actual ride-provider drop-off address. Never substitute the nickname for this value.
   var homeAddress: String
   var preferredRide: String
+  /// Set only by an explicit Apple Maps lookup. Read through `confirmedHomePlace`.
+  var homePlace: HomePlace?
 
   init(
     isActive: Bool = true,
@@ -423,7 +443,8 @@ struct SafetyPlan: Codable, Equatable, Sendable {
     parentAlertConsent: Bool = false,
     homeLabel: String = "",
     homeAddress: String = "",
-    preferredRide: String = "Uber"
+    preferredRide: String = "Uber",
+    homePlace: HomePlace? = nil
   ) {
     self.isActive = isActive
     self.userName = userName
@@ -434,6 +455,7 @@ struct SafetyPlan: Codable, Equatable, Sendable {
     self.homeLabel = homeLabel
     self.homeAddress = homeAddress
     self.preferredRide = preferredRide
+    self.homePlace = homePlace
   }
 
   // MARK: Contacts
@@ -536,11 +558,23 @@ struct SafetyPlan: Codable, Equatable, Sendable {
 
   var hasRideDestination: Bool { !trimmedHomeAddress.isEmpty }
 
+  /// The Apple Maps place for the address as it reads now, or nil.
+  ///
+  /// A place found for an earlier spelling of the address is ignored, so a map
+  /// can never show somewhere other than where the ride would go.
+  var confirmedHomePlace: HomePlace? {
+    guard let homePlace, hasRideDestination,
+      homePlace.lookedUpAddress == trimmedHomeAddress
+    else { return nil }
+    return homePlace
+  }
+
   /// True only when `rideURL` actually hands the destination to the provider.
   ///
-  /// Uber's universal link takes a formatted address; Lyft's takes coordinates
-  /// we do not have, and the public build has no network to geocode with. So
-  /// the Lyft link opens the app without a destination — and any screen that
+  /// Uber's universal link takes a formatted address; Lyft's takes coordinates.
+  /// An Apple Maps place can supply those now, but only after the person taps
+  /// Find on Apple Maps, and the Lyft link does not use it yet. So the Lyft
+  /// link opens the app without a destination — and any screen that
   /// promises "Lyft to Home" is claiming something that does not happen.
   var rideCarriesDestination: Bool { preferredRide != "Lyft" && hasRideDestination }
 
@@ -597,6 +631,7 @@ struct SafetyPlan: Codable, Equatable, Sendable {
     case homeLabel
     case homeAddress
     case preferredRide
+    case homePlace
   }
 
   init(from decoder: Decoder) throws {
@@ -627,6 +662,7 @@ struct SafetyPlan: Codable, Equatable, Sendable {
       homeAddress = ""
     }
     preferredRide = try values.decodeIfPresent(String.self, forKey: .preferredRide) ?? "Uber"
+    homePlace = try values.decodeIfPresent(HomePlace.self, forKey: .homePlace)
   }
 
   /// Only the current shape is written. A plan saved by this version is read
@@ -642,6 +678,7 @@ struct SafetyPlan: Codable, Equatable, Sendable {
     try values.encode(homeLabel, forKey: .homeLabel)
     try values.encode(homeAddress, forKey: .homeAddress)
     try values.encode(preferredRide, forKey: .preferredRide)
+    try values.encodeIfPresent(homePlace, forKey: .homePlace)
   }
 
   private enum LegacyContactKeys: String, CodingKey {

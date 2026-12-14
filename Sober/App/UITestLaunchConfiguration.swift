@@ -38,6 +38,10 @@ struct UITestLaunchConfiguration {
   let fixture: Fixture?
   let dynamicTypeSize: DynamicTypeSize?
   let reduceMotion: Bool
+  /// Seeds an Apple Maps place for the fixture address, as though the person
+  /// had tapped Find on Apple Maps. Opt-in so existing journeys keep today's
+  /// Home layout. The seeded place makes no lookup; only the map tiles load.
+  let seedsHomePlace: Bool
 
   init(arguments: [String]) {
     fixture = Self.value(after: "-sober-ui-test-fixture", in: arguments)
@@ -51,6 +55,7 @@ struct UITestLaunchConfiguration {
     }
 
     reduceMotion = arguments.contains("-sober-ui-test-reduce-motion")
+    seedsHomePlace = arguments.contains("-sober-ui-test-home-place")
   }
 
   var isActive: Bool { fixture != nil }
@@ -112,7 +117,14 @@ struct UITestLaunchConfiguration {
         ],
         homeLabel: "Home",
         homeAddress: "123 Main Street, Chicago, IL",
-        preferredRide: "Uber"
+        preferredRide: "Uber",
+        homePlace: seedsHomePlace
+          ? HomePlace(
+            latitude: 41.9214, longitude: -87.6513,
+            matchedAddress: "Lincoln Park, Chicago, IL 60614",
+            lookedUpAddress: "123 Main Street, Chicago, IL"
+          )
+          : nil
       )
     )
 

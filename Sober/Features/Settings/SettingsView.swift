@@ -237,8 +237,8 @@ struct PrivacyCenterView: View {
               .foregroundStyle(DSPalette.textPrimary)
               .fixedSize(horizontal: false, vertical: true)
             Text(
-              "Sober has no account or configured server connection. The list below explains what "
-                + "the app stores locally and what removes it."
+              "Sober has no account or server of its own. The list below explains what the app "
+                + "stores on this iPhone, the one thing it can ask Apple Maps, and what removes it."
             )
             .font(DSFont.callout)
             .foregroundStyle(DSPalette.textSecondary)
@@ -276,12 +276,36 @@ struct PrivacyCenterView: View {
                     + "automatically, and only the most recent \(CheckHistoryStore.maximumEntries) are kept."
                 )
                 item("Session summaries", "Numbers only — no imagery. Removed by deleting all local data.")
-                item("Safety Plan", "Your destination, ride app, trusted contacts, and your own number if you add it. Removed by deleting all local data.")
+                item("Safety Plan", "Your destination and, if you found it on Apple Maps, where Apple Maps placed it. Also your ride app, trusted contacts, and your own number if you add it. Removed by deleting all local data.")
                 item("Your optional name and age", "Used only to address you and to check you are old enough.")
                 item(
                   "Device backups",
                   "Depending on your Apple settings, iOS may include Sober's app data in an iCloud "
                     + "or computer backup. Sober does not receive or control those backups."
+                )
+              }
+            }
+          }
+
+          DSSection("Apple Maps") {
+            DSCard {
+              VStack(alignment: .leading, spacing: DSSpace.xs) {
+                item(
+                  "Your destination, only when you ask",
+                  "When you tap Find on Apple Maps in your Safety Plan, Sober sends that address to "
+                    + "Apple Maps to find it. Nothing goes with it: not your name, contacts, results, "
+                    + "or measurements."
+                )
+                item(
+                  "The map of that place",
+                  "Home and your Safety Plan then show that area with Apple Maps, which loads the "
+                    + "map from Apple. Apple handles these requests under its own privacy policy. "
+                    + "Sober never shows or reads where your iPhone is."
+                )
+                item(
+                  "Turning it off",
+                  "If you never tap Find on Apple Maps, Sober never contacts Apple Maps. Change or "
+                    + "clear the address, or delete all local data, and the map goes away."
                 )
               }
             }
@@ -449,7 +473,7 @@ struct PrivacyPolicyView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: DSSpace.xl) {
           VStack(alignment: .leading, spacing: DSSpace.sm) {
-            DSEyebrow("Effective November 1, 2026")
+            DSEyebrow("Effective November 24, 2026")
             Text("Privacy policy")
               .font(DSFont.hero)
               .dsHeroTracking()
@@ -457,7 +481,8 @@ struct PrivacyPolicyView: View {
               .accessibilityAddTraits(.isHeader)
             Text(
               "This policy covers the Sober iPhone app. Sober has no account, advertising, "
-                + "analytics, or configured server connection."
+                + "analytics, or server of its own. It uses Apple Maps only to find and show the "
+                + "destination in your Safety Plan, and only after you ask."
             )
             .font(DSFont.callout)
             .foregroundStyle(DSPalette.textSecondary)
@@ -496,17 +521,31 @@ struct PrivacyPolicyView: View {
           )
           policySection(
             "Data kept on this iPhone",
-            "Sober keeps your optional name, age, Safety Plan, baseline session summaries, "
-              + "preferences, and check History in the app’s private container. History is limited "
+            "Sober keeps your optional name, age, Safety Plan (including where Apple Maps placed "
+              + "your destination, if you looked it up), baseline session summaries, preferences, "
+              + "and check History in the app’s private container. History is limited "
               + "to the newest 100 entries and entries are removed after 90 days. Baseline sessions "
               + "remain until you delete all local data. Depending on your Apple settings, iOS may "
               + "include this app data in an iCloud or computer backup. Sober does not receive or "
               + "control those backups."
           )
           policySection(
+            "Apple Maps",
+            "If you tap Find on Apple Maps in your Safety Plan, Sober sends the destination "
+              + "address you typed to Apple Maps to find it, and saves the matched place on this "
+              + "iPhone. Home and the Safety Plan then show a map of that area, which Apple Maps "
+              + "loads from Apple. Apple receives the address and the map area it draws, and "
+              + "handles them under Apple’s privacy policy. Sober sends nothing else with them: not "
+              + "your name, contacts, check results, measurements, or face data. Sober does not "
+              + "read your iPhone’s location. If you never tap Find on Apple Maps, Sober does not "
+              + "contact Apple Maps. Changing or clearing the address, or deleting all local data, "
+              + "removes the saved place."
+          )
+          policySection(
             "Data collection and sharing",
             "Sober does not upload personal data or measurements to a server or a remote "
-              + "result feed. It does not track you, sell data, show ads, or share results with a "
+              + "result feed. Apart from the Apple Maps requests described above, Sober itself "
+              + "sends nothing off this iPhone. It does not track you, sell data, show ads, or share results with a "
               + "parent, employer, insurer, school, law-enforcement agency, or other third party. "
               + "Ride, call, and message actions happen only after you tap them and open the relevant "
               + "system or third-party app, which operates under its own privacy policy. Sober does "

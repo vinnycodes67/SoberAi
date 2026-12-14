@@ -115,11 +115,11 @@ coding task. **Not started. Flagged rather than half-built.**
 | Breath / "post breath" | **MODEL ONLY** | `BreathReferenceMetadata` exists; `AppModel.swift:1019` hardcodes `breathReference: nil`. Nothing captures or displays it. It models an *external* breathalyzer reading, not a phone-performed breath test |
 | Heartbeat / device offline | **BLOCKED** | See 1.3 |
 | Parent alert engine | **BLOCKED** | See 1.3 |
-| Home location | **PARTIAL** | Address is typed, with one-tap place names. No "set current location as Home", no reverse geocoding — the public build has no network to geocode with |
+| Home location | **PARTIAL** | Address is typed, with one-tap place names, then optionally confirmed with Find on Apple Maps, which shows the place on a map. No "set current location as Home": Sober never reads the device location |
 | Uber | **WORKS** | Universal link via `URLComponents`, encoded exactly once, with the `%2520` double-encode bug fixed and documented. `rideCarriesDestination` keeps the copy honest about Lyft, which cannot carry a destination without geocoding |
 | Uber fallback | **PARTIAL** | No "app not installed" path, no return-to-app handling |
 | Permissions | **PARTIAL** | `PermissionStore` covers camera and LocalAuthentication. Location lives in Guardian/Curfew services; notifications and contacts are unused in public |
-| Offline / network | **WORKS** | Public build makes no network calls at all. `NoNetworkInPublicBuildTests` enforces it |
+| Offline / network | **WORKS** | No Sober server. The only requests are Apple Maps (the address lookup the person taps, and map tiles), and a check never needs the network. `NoNetworkInPublicBuildTests` pins both |
 | Persistence | **WORKS** | `LocalBaselineStore`, `ResearchSessionStore`, `CheckHistoryStore`; history bounded to 90 days / 100 entries, pruned on write |
 | Accessibility | **WORKS** | Reduce Motion, Dynamic Type to AX5, VoiceOver labels, row stacking — covered by `AccessibilityUITests` |
 | Crash surface | **WORKS** | No `fatalError`, no `try!`, no `as!`, zero `print()`. Three `precondition`s, all guarded by construction |

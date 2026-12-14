@@ -318,6 +318,21 @@ struct DSIntegratedHomeScreen: View {
 
   private var safetyPlanRow: some View {
     DSSection("Get home") {
+      // Shown only once the person has found the address on Apple Maps, and
+      // only while the address still reads the same. Tapping opens the plan,
+      // where the place can be checked or changed.
+      if let place = model.safetyPlan.confirmedHomePlace {
+        Button(action: onOpenPlan) {
+          DSHomePlaceMap(
+            place: place,
+            placeName: model.safetyPlan.destinationDisplayName,
+            height: dynamicTypeSize.isAccessibilitySize ? 96 : 132
+          )
+        }
+        .buttonStyle(DSPressStyle())
+        .accessibilityHint("Opens your Safety Plan")
+        .padding(.bottom, DSSpace.xs)
+      }
       DSRows {
         DSRow(
           "Safety Plan",

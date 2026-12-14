@@ -161,7 +161,7 @@ Mark each row **works** / **broken** / **not reached**.
 
 | # | What to do | Expected | Result |
 | --- | --- | --- | --- |
-| H1 | Repeat the whole journey in airplane mode | No network error, no waiting spinner | |
+| H1 | Repeat the whole journey in airplane mode | No network error, no waiting spinner. Find on Apple Maps says it could not reach Apple Maps, and the ride still uses the typed address | |
 | H2 | Low Power Mode | No behavioural change | |
 | H3 | Update over an existing install | Baseline and History survive | |
 | H4 | Reinstall | Clean state, nothing orphaned | |

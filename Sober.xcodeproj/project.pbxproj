@@ -17,6 +17,7 @@
 		08086A6A9219E53D8047428A /* CurfewSelectionCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BC6D05A1487CC39BD2D5CC /* CurfewSelectionCodec.swift */; };
 		0A73DCDA18F4DBDE47491D2B /* SoberApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8648A1BF4A54BDA96FE775 /* SoberApp.swift */; };
 		0B54C4F2DB0A6FA7AFD8E75A /* CircleMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCE2721A98BF446D4AA3A2 /* CircleMapView.swift */; };
+		0BBAFCECB4BE44EE6FA85B64 /* DSHomePlaceMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F1CF4EEEB187D5BE8B69DF /* DSHomePlaceMap.swift */; };
 		0E534F84BD34F6C553810602 /* PupilCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8AF2DEAAA3D84F733B67DC9 /* PupilCaptureService.swift */; };
 		10634B3E420A312DE47D26F8 /* CurfewHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8827D89E62B14AB79DCF2E6 /* CurfewHost.swift */; };
 		11921ADD7BF72AAB627531B7 /* YourSteadyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC54FC880C1A3D97062FCDE /* YourSteadyView.swift */; };
@@ -65,6 +66,7 @@
 		3C5851BF6A72CB283C9E70DE /* OcularDetailedMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D51E5C81951D30F65BF20DB /* OcularDetailedMetrics.swift */; };
 		3C9BBD5FB58748FA8EC1C3AE /* CurfewCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7999B36252FF36F412C6AA7A /* CurfewCopy.swift */; };
 		3E17DC666D3BCE6B93E971AB /* CurfewShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0452A4FC811F4BF82B7646 /* CurfewShieldConfigurationExtension.swift */; };
+		3E2BEE4CF551E57BEA25CD66 /* HomePlaceLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F5E22D811510AD6AD5263D6 /* HomePlaceLookup.swift */; };
 		3E62B03B8D4C99BB33987CCC /* CurfewDeviceContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9731A6D24C194BF6F28FB423 /* CurfewDeviceContract.swift */; };
 		3EA25F4F063F9D6ED20EF794 /* GuardianModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D117214C47BD9D0F74EB077 /* GuardianModels.swift */; };
 		3F106A6C595930023A26361C /* FaceTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51139029ED00CA564F1EB69 /* FaceTrackingService.swift */; };
@@ -210,6 +212,8 @@
 		B77BB0335635E2F5AB2E60B6 /* CurfewDeviceContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9731A6D24C194BF6F28FB423 /* CurfewDeviceContract.swift */; };
 		B78325E9AD2709B514F93ABB /* SoberUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4774E23D01BA58560B461B2E /* SoberUITests.swift */; };
 		BA2D6AA7EAC9A727C25088F2 /* HeadPositionGuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C1738624B9469B13DC2D515 /* HeadPositionGuideTests.swift */; };
+		BDAB01E842F7A30129CFCEC6 /* DSHomePlaceMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F1CF4EEEB187D5BE8B69DF /* DSHomePlaceMap.swift */; };
+		BE104B92AE9ADA8F4A67F4A3 /* HomePlaceLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F5E22D811510AD6AD5263D6 /* HomePlaceLookup.swift */; };
 		BE59B7CE823B8C7530BE5D41 /* TabBarClearanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B5A16CF50568F8D102B7380 /* TabBarClearanceUITests.swift */; };
 		BE6A415DAF213AB35C1B663E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA8BCEEE16E4133908B99020 /* Assets.xcassets */; };
 		BFE566F52B3631C09451167F /* CurfewSlotPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB98E819782059342B21E177 /* CurfewSlotPlan.swift */; };
@@ -227,6 +231,7 @@
 		C9C05048C3CFC73F8D69A9E4 /* CurfewSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD210ADE2BCFF17B6B3F7A1 /* CurfewSharedStore.swift */; };
 		CEF037AA550D9A0E8254C9FD /* CurfewShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616165D94342FAF91BACCACD /* CurfewShieldActionExtension.swift */; };
 		CF36DD640A247E42B1573E25 /* CurfewHomeMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 027B09708355113C17773D80 /* CurfewHomeMonitor.swift */; };
+		CF72317D9636AEA21DC5C76C /* SafetyPlanHomePlaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111E3C780E9C23323D8D3F82 /* SafetyPlanHomePlaceTests.swift */; };
 		CF746581A660CBD426F30F23 /* SignalHalo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23942604D2736802062223EA /* SignalHalo.swift */; };
 		D119B5036B3E95BCFA80816C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FBBCE118D97B8673EAF99397 /* PrivacyInfo.xcprivacy */; };
 		D3536C9068EDD8488845AAD3 /* PermissionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC092ACD54BAE55BF8380675 /* PermissionStore.swift */; };
@@ -362,6 +367,8 @@
 		0D4EFB64D5978D23D9115123 /* CurfewCountdownViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewCountdownViews.swift; sourceTree = "<group>"; };
 		0E8648A1BF4A54BDA96FE775 /* SoberApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoberApp.swift; sourceTree = "<group>"; };
 		0EE96CE49DB99AC3ADFD6934 /* GuardianContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardianContactTests.swift; sourceTree = "<group>"; };
+		0F5E22D811510AD6AD5263D6 /* HomePlaceLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePlaceLookup.swift; sourceTree = "<group>"; };
+		111E3C780E9C23323D8D3F82 /* SafetyPlanHomePlaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyPlanHomePlaceTests.swift; sourceTree = "<group>"; };
 		11E7F42C433B3B4FFE41E1FD /* CaptureDiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDiagnosticsTests.swift; sourceTree = "<group>"; };
 		12431CD9C4F7AB45F82A7A49 /* CurfewCountdownAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewCountdownAttributes.swift; sourceTree = "<group>"; };
 		12CCE2721A98BF446D4AA3A2 /* CircleMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircleMapView.swift; sourceTree = "<group>"; };
@@ -462,6 +469,7 @@
 		AB98E819782059342B21E177 /* CurfewSlotPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewSlotPlan.swift; sourceTree = "<group>"; };
 		ACCADE3964A9C5359D6AD476 /* DSBaselinePortrait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSBaselinePortrait.swift; sourceTree = "<group>"; };
 		AEAE2E94B6453FC4964F964F /* CurfewMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CurfewMonitor.entitlements; sourceTree = "<group>"; };
+		B2F1CF4EEEB187D5BE8B69DF /* DSHomePlaceMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSHomePlaceMap.swift; sourceTree = "<group>"; };
 		B39388466ADADE12F684E4E6 /* CurfewShieldConfig.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CurfewShieldConfig.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B4140C2A150B816F736F4404 /* StimulusPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StimulusPalette.swift; sourceTree = "<group>"; };
 		BD193D291F9D389951B550D1 /* OnboardingRiskTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingRiskTests.swift; sourceTree = "<group>"; };
@@ -558,6 +566,7 @@
 				DF7530F57438E70B5D8D576E /* ResearchDataTests.swift */,
 				F8AD4404A3DED86CA6C5D4FB /* ResultAgreementTests.swift */,
 				A7D2530230715C6FC2DF59AA /* ReviewRegressionTests.swift */,
+				111E3C780E9C23323D8D3F82 /* SafetyPlanHomePlaceTests.swift */,
 				09A3DE405948BE9C5DB883CA /* SafetyPlanRidePromiseTests.swift */,
 				EBB8912F166C1B9D65E91FBE /* SafetyPlanRideURLTests.swift */,
 				172BFDAC3F2ED9099EFA4180 /* ScreeningEnginePropertyTests.swift */,
@@ -759,6 +768,7 @@
 				C3B70AF530B23B07F2A15297 /* DSCountdownRing.swift */,
 				0AD3BB909477CDDCBA26D6D3 /* DSFont.swift */,
 				C00511FCD57D9B4FBC6B1A1A /* DSGallery.swift */,
+				B2F1CF4EEEB187D5BE8B69DF /* DSHomePlaceMap.swift */,
 				3431821643AFE8BAF39CD613 /* DSPalette.swift */,
 				9089BACEC0735F03F703E526 /* DSStatusChip.swift */,
 				6127949ED5CD1BF168B4251C /* DSTabBar.swift */,
@@ -925,6 +935,7 @@
 				900C0EB485A259CFC3531C09 /* GuardianLiveLocationService.swift */,
 				37C9FB807BB29095D995C38A /* GuardianSessionStore.swift */,
 				CEFC16FCCBD46F044B569CE3 /* HeadPositionGuide.swift */,
+				0F5E22D811510AD6AD5263D6 /* HomePlaceLookup.swift */,
 				D33E195D606510F743EE9D3A /* OcularDetailedAnalyzer.swift */,
 				E4FEFFB98D7564B843351EA3 /* OcularSignalAnalyzer.swift */,
 				85B3AD8AE892ED87DD4AAEEA /* OnboardingValidator.swift */,
@@ -1277,6 +1288,7 @@
 				E050B9A5715CD506B1A074BB /* DSCountdownRing.swift in Sources */,
 				F47B4525EB2D96CA0EFA1FE5 /* DSFont.swift in Sources */,
 				05CE2163F3E42DAEAA3BC849 /* DSGallery.swift in Sources */,
+				BDAB01E842F7A30129CFCEC6 /* DSHomePlaceMap.swift in Sources */,
 				B3A8D5E80B20F1A3E8FAD387 /* DSIntegratedHomeScreen.swift in Sources */,
 				E918AD349611CA1B147D0E7B /* DSIntegratedResultScreen.swift in Sources */,
 				D840A44D4F163A644F1FE9A6 /* DSPalette.swift in Sources */,
@@ -1294,6 +1306,7 @@
 				A4657F61EB270A966DB12398 /* GuardianSessionStore.swift in Sources */,
 				A2A776180FF2E7F8F9691FCB /* HeadPositionGuide.swift in Sources */,
 				C94BC7151A83E0FAF8F66165 /* HistoryView.swift in Sources */,
+				BE104B92AE9ADA8F4A67F4A3 /* HomePlaceLookup.swift in Sources */,
 				519D1D4EC0B75FFC96D7979B /* HomeView.swift in Sources */,
 				DCB1000C5637C85C341E85E4 /* HowResultsWorkView.swift in Sources */,
 				618AEF43622793DB3C2938F0 /* InterruptedTaskView.swift in Sources */,
@@ -1438,6 +1451,7 @@
 				45A9CFA18E73738D0779B36E /* ResearchDataTests.swift in Sources */,
 				034AD1481E79A7CECE01FE27 /* ResultAgreementTests.swift in Sources */,
 				8A579B641F45808FC4C51471 /* ReviewRegressionTests.swift in Sources */,
+				CF72317D9636AEA21DC5C76C /* SafetyPlanHomePlaceTests.swift in Sources */,
 				326415F7BDDD8ED1315DB456 /* SafetyPlanRidePromiseTests.swift in Sources */,
 				0514A666D367EE50F9E20E2E /* SafetyPlanRideURLTests.swift in Sources */,
 				F14642DC9AD7A6653D5510FE /* ScreeningEnginePropertyTests.swift in Sources */,
@@ -1476,6 +1490,7 @@
 				B15910CED15DB338F4F59A66 /* DSCountdownRing.swift in Sources */,
 				2462681B9D8662FFAE4B604B /* DSFont.swift in Sources */,
 				37542A4D2550BCD812E972FE /* DSGallery.swift in Sources */,
+				0BBAFCECB4BE44EE6FA85B64 /* DSHomePlaceMap.swift in Sources */,
 				F484B3BF63DC3E3462E2D447 /* DSIntegratedHomeScreen.swift in Sources */,
 				2B3D0C06779F49543898A3F2 /* DSIntegratedResultScreen.swift in Sources */,
 				8C740BBAA1BAB84580CFFDAF /* DSPalette.swift in Sources */,
@@ -1493,6 +1508,7 @@
 				40574DCC9B2EFDA9FB9D5434 /* GuardianSessionStore.swift in Sources */,
 				05E27F555592BDAD603E13DE /* HeadPositionGuide.swift in Sources */,
 				6AA8A94B439AB5273C1D0097 /* HistoryView.swift in Sources */,
+				3E2BEE4CF551E57BEA25CD66 /* HomePlaceLookup.swift in Sources */,
 				906D837DEDF3AA3B6CCA5851 /* HomeView.swift in Sources */,
 				C95BB01E59852C259B9EB775 /* HowResultsWorkView.swift in Sources */,
 				E23A809C154FFA56F40F2171 /* InterruptedTaskView.swift in Sources */,
