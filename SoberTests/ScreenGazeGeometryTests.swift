@@ -9,7 +9,8 @@ import XCTest
 /// person at -z looking toward +z at the phone. The camera's x axis runs down
 /// the screen, as `ScreenGazeGeometry.screenDownInCamera` assumes. Which way
 /// its z axis faces is not documented for the front camera, so every geometry
-/// test runs both ways.
+/// test runs both ways. The world is mirrored left to right, as ARKit's
+/// front-camera world was seen to be on a device.
 final class ScreenGazeGeometryTests: XCTestCase {
   /// iPhone 15 Pro: 1179 x 2556 pixels at 460 ppi, 3x.
   private let display = DisplayGeometry(nativePixelWidth: 1179, nativePixelHeight: 2556, nativeScale: 3)!
@@ -73,12 +74,14 @@ final class ScreenGazeGeometryTests: XCTestCase {
       }
       // A straight line in the old reading, as the old analysis assumed, at
       // the eyes' distance from the screen (40 cm less 2.5 cm) per radian.
-      // Looking toward the face's own left (+x) or up (+y) moves gaze toward
-      // the person's left and up the screen, so both slopes are negative.
+      // Looking up (+y) moves gaze up the screen, so that slope is negative.
+      // Looking toward the face's own left (+x) moves gaze toward the screen's
+      // right in ARKit's mirrored front-camera world, so that slope is
+      // positive (`ScreenGazeGeometry.frontCameraSpaceIsMirrored`).
       let pointsPerRadian = 0.375 * 1_000 * display.pointsPerMillimetre
-      for (old, new, axis) in [(oldX, newX, "x"), (oldY, newY, "y")] {
+      for (old, new, axis, sign) in [(oldX, newX, "x", 1.0), (oldY, newY, "y", -1.0)] {
         XCTAssertGreaterThan(abs(try XCTUnwrap(OcularDetailedAnalyzer.pearson(old, new))), 0.999, "\(cameraZ) \(axis)")
-        XCTAssertEqual(slope(old, new) / -pointsPerRadian, 1, accuracy: 0.03, "\(cameraZ) \(axis)")
+        XCTAssertEqual(slope(old, new) / (sign * pointsPerRadian), 1, accuracy: 0.03, "\(cameraZ) \(axis)")
       }
     }
   }
@@ -279,8 +282,11 @@ final class ScreenGazeGeometryTests: XCTestCase {
       let tilt = simd_float3x3(simd_quatf(angle: tiltDegrees * .pi / 180, axis: SIMD3(1, 0, 0)))
       down = tilt * SIMD3(0, -1, 0)
       towardViewer = tilt * SIMD3(0, 0, -1)
-      // The person faces +z with y up, so their right is world -x.
-      right = simd_cross(towardViewer, down)
+      // ARKit's front-camera world is a left-right mirror of the room
+      // (`ScreenGazeGeometry.frontCameraSpaceIsMirrored`): the person faces +z
+      // with y up, so in the room their right would be world -x, and in the
+      // mirror the screen's right is world +x.
+      right = simd_cross(down, towardViewer)
       self.origin = origin
       let z = cameraZ == .towardFace ? towardViewer : -towardViewer
       let y = simd_cross(z, down)

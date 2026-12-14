@@ -30,6 +30,11 @@ enum OcularSampleValidity: String, Codable, CaseIterable, Sendable {
 /// is nil rather than zero, so an absent measurement can never read as a
 /// perfect or terrible one.
 struct OcularDetailedMetrics: Codable, Equatable, Sendable {
+  /// 4: screen gaze is mirrored left to right
+  /// (`ScreenGazeGeometry.frontCameraSpaceIsMirrored`), so `screenGaze`'s
+  /// side-to-side correlation changes sign and its on-screen share can change.
+  /// Calibrated measures are unchanged: the calibration map absorbs a mirror.
+  ///
   /// 3: saccades are cut at the capture's own threshold, `max(30 deg/s,
   /// noiseVelocityMultiplier x measured noise velocity)`, recorded in
   /// `noiseFloor`. Versions 1 and 2 always used 30 deg/s, so every saccade
@@ -39,7 +44,7 @@ struct OcularDetailedMetrics: Codable, Equatable, Sendable {
   /// calibration when that passed its quality bar, and from the saccade phase
   /// only otherwise (`OcularPursuitMetrics.gainScaleSource` says which).
   /// Version 1 always used the saccade phase.
-  static let currentVersion = 3
+  static let currentVersion = 4
 
   /// Bumped whenever a definition or threshold changes, so values recorded
   /// under different rules are never pooled.

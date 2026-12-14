@@ -553,12 +553,12 @@ final class OcularDetailedMetricsTests: XCTestCase {
 
   func testCalibrationQualityPersistsAndVersionOneRecordsDecode() throws {
     // 3 since the saccade threshold follows the measured noise floor
-    // (`OcularNoiseFloorTests`).
-    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 3)
+    // (`OcularNoiseFloorTests`); 4 since screen gaze is mirrored left to right.
+    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 4)
     let model = EyeModel()
     let summary = summarize(model.samples(), calibration: calibration(model))
     let detailed = try XCTUnwrap(summary.detailed)
-    XCTAssertEqual(detailed.version, 3)
+    XCTAssertEqual(detailed.version, 4)
     XCTAssertNotNil(detailed.calibration)
     let data = try JSONEncoder().encode(detailed)
     XCTAssertEqual(try JSONDecoder().decode(OcularDetailedMetrics.self, from: data), detailed)

@@ -137,8 +137,17 @@ enum ScreenGazeGeometry {
   ///
   /// Screen "right" is not assumed. It follows from this and the side of the
   /// screen the eyes are on, so it is right whichever way ARKit's camera z
-  /// axis faces.
+  /// axis faces, then is mirrored (see `frontCameraSpaceIsMirrored`).
   static let screenDownInCamera = SIMD3<Double>(1, 0, 0)
+
+  /// ARKit's front-camera space is a mirror image of the room, left to right,
+  /// like a selfie preview. Every transform in it is a proper rotation, so a
+  /// cross product taken there gives the mirror's "right", which is the
+  /// screen's left. Seen on an iPhone 16 Pro (24 November 2026, two eye
+  /// tasks): without this, screen gaze moved against the dot side to side
+  /// (correlation -0.51 both times) while staying on screen, which a wrong
+  /// up/down axis could not do. Still to be confirmed with HANDOFF 1.11.
+  static let frontCameraSpaceIsMirrored = true
 
   /// ENGINEERING GUESS: a point this far outside the display still counts as
   /// on screen. Uncalibrated ARKit gaze and the camera-position guess are both
@@ -195,10 +204,12 @@ enum ScreenGazeGeometry {
     let hit = origin + along * direction
 
     // The eye is in front of the screen, so the side it is on is the side the
-    // screen faces. For someone looking at a screen, right = toward-them x down.
+    // screen faces. For someone looking at a screen, right = toward-them x down
+    // in the room, and the opposite in ARKit's mirrored front-camera space.
     let towardViewer = SIMD3<Double>(0, 0, origin.z > 0 ? 1 : -1)
     let down = screenDownInCamera
-    let right = simd_cross(towardViewer, down)
+    let roomRight = simd_cross(towardViewer, down)
+    let right = frontCameraSpaceIsMirrored ? -roomRight : roomRight
     let pointsPerMetre = 1_000 * display.pointsPerMillimetre
     let x = display.cameraX + simd_dot(hit, right) * pointsPerMetre
     let y = display.cameraY + simd_dot(hit, down) * pointsPerMetre

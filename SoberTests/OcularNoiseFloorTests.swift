@@ -264,13 +264,13 @@ final class OcularNoiseFloorTests: XCTestCase {
   // MARK: - Stored
 
   func testVersionsMovedAndOlderRecordsDecode() throws {
-    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 3)
+    XCTAssertEqual(OcularDetailedMetrics.currentVersion, 4)
     XCTAssertEqual(OcularCalibratedGazeMetrics.currentVersion, 2)
 
     var follower = GazeFollower()
     follower.noiseDegrees = 0.2
     let detailed = try XCTUnwrap(summarize(follower).detailed)
-    XCTAssertEqual(detailed.version, 3)
+    XCTAssertEqual(detailed.version, 4)
     XCTAssertEqual(detailed.calibratedGaze?.version, 2)
     XCTAssertNotNil(detailed.noiseFloor)
     let data = try JSONEncoder().encode(detailed)
