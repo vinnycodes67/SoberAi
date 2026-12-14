@@ -62,10 +62,27 @@ Circle Map and the Research Center are internal-only and still carry bespoke lay
 
 New screens use `DS` components directly. Don't add new styling to the legacy names — they exist only so untouched screens keep compiling.
 
+## Next direction (approved 2026-11-24, not yet built)
+
+The redesign picked in the design review ("G Native"). It replaces the rules above only when the redesign is built; until then the shipped app follows the sections above, and QA judges it against them. Prototype: `~/.gstack/projects/vinnycodes67-SoberAi/designs/home-result-r3-20261120/prototype.html`.
+
+- **Look:** polished consumer app in the Life360 family, not a dark cockpit. Light and dark mode both, following the system setting.
+- **Type:** SF Pro. Big, bold headlines (about 36 pt, heavy). No grey text under black text: everything is full ink except unselected tabs. Hierarchy comes from size and weight.
+- **Colour:** an orange header across the top of Home and of a "Changes detected" result, with a white primary button on it. Results never turn green. "No clear read" uses a graphite header with hatching, and "No changes detected" uses a plain graphite header.
+- **Shape:** rounded rectangles, 14 pt button corners, cards with soft shadows. Stat cards sit below the header with clear spacing, never crowding it.
+- **Icons:** real SF Symbols only, and only where an icon does a job. No info or avatar buttons; Sober's orbit mark sits at the top.
+- **Maps:** real Apple Maps inside the ride card, with an orange home pin and a soft breathing halo.
+- **Motion:** the orange header sweeps down on open, content settles in order, numbers count up, the tab pill glides. Reduce Motion turns all of it into fades. Motion never celebrates a result.
+- **Haptics:** light tap on buttons, selection tick on tabs, soft tick per check step, warning on "Changes detected", nothing on quiet results.
+- **Unchanged:** every safety invariant above.
+
 ## Decisions log
 
 | Date | Decision | Rationale |
 | --- | --- | --- |
+| 2026-11-24 | Apple Maps shows the Safety Plan destination, only after Find on Apple Maps | People wanted a real map of home. The tap is the consent: it sends only the typed address. The map never shows where the phone is, so no Location permission. A match without the typed house number is rejected, and editing the address drops the map, so it can never show somewhere the ride does not go. |
+| 2026-11-24 | The home pin is white until the redesign ships | Orange marks only the primary action and out-of-range measures in the current system. The orange pin with a halo belongs to the approved redesign. |
+| 2026-11-24 | Approve the "G Native" redesign; reject the dark cockpit proposal | The cockpit read as the same app as before. G keeps the orange header and white button contrast people liked, and adds light mode, SF Pro, and real Apple Maps. |
 | 2026-08-04 | Preserve iOS 17 support | Founder devices remain supported; newer iOS versions receive availability-gated system effects. |
 | 2026-08-04 | Make all motion accessibility-aware | A safety flow must remain usable with Reduce Motion and Reduce Transparency. |
 | 2026-08-06 | Adopt matte black, grey, and safety orange as the canonical UI | It creates a quieter hierarchy and makes attention states unmistakable. |
