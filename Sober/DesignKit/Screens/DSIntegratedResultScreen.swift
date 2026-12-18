@@ -1,11 +1,15 @@
 import SwiftUI
 import UIKit
 
-// The safety verdict and get-home actions dominate the page. Guardian delivery
-// appears only in the internal build.
+// The verdict fills the header; the way home is the first card under it.
+// Guardian delivery appears only in the internal build.
 // User: someone who has just finished a check and needs a safe next action,
 // not a score or a false clearance signal.
 // Emotional intent: protected, informed, and able to get help immediately.
+//
+// The header is orange only when the check found changes. "No clear read" is
+// hatched graphite and "No changes detected" is plain graphite: no result is
+// ever green, and none is dressed as good news.
 struct DSIntegratedResultScreen: View {
   let outcome: ScreeningOutcome
   let safetyPlan: SafetyPlan
@@ -20,23 +24,24 @@ struct DSIntegratedResultScreen: View {
   @State private var acknowledged = false
   @State private var secondsRemaining = 4
   @State private var showsMoreContacts = false
+  @State private var segmentsShown = false
+  @State private var warningTick = 0
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: DSSpace.xl) {
-        verdict.dsAppear(0)
-
+    DSHeaderPage(style: headerStyle) {
+      verdict
+    } content: {
+      VStack(alignment: .leading, spacing: DSSpace.md) {
+        #if INTERNAL_BUILD
         if outcome.state == .signalsDetected {
-          #if INTERNAL_BUILD
-          guardianAlertCard.dsAppear(1)
-          #endif
-          movedCount.dsAppear(2)
+          guardianAlertCard.dsSettle(delay: 0.5, from: 70)
         }
+        #endif
 
-        getHome.dsAppear(outcome.state == .signalsDetected ? 3 : 1)
-        measurements.dsAppear(outcome.state == .signalsDetected ? 4 : 2)
-        privateContext.dsAppear(outcome.state == .signalsDetected ? 5 : 3)
-        acknowledgement.dsAppear(outcome.state == .signalsDetected ? 6 : 4)
+        getHome.dsSettle(delay: 0.56, from: 70)
+        measurements.dsSettle(delay: 0.66, from: 70)
+        privateContext.dsSettle(delay: 0.72, from: 70)
+        acknowledgement.dsSettle(delay: 0.78, from: 70)
 
         Button("Return home", action: onDone)
           .buttonStyle(DSSecondaryButtonStyle())
@@ -46,15 +51,21 @@ struct DSIntegratedResultScreen: View {
           .accessibilityHint(
             canLeave ? "Closes this result" : "Read and acknowledge the safety message first"
           )
-          .dsAppear(outcome.state == .signalsDetected ? 7 : 5)
+          .dsSettle(delay: 0.84, from: 70)
       }
-      .padding(.horizontal, DSSpace.margin)
-      .padding(.top, DSSpace.xl)
+      .padding(.horizontal, DSSpace.md)
+      .padding(.top, DSSpace.md)
       .padding(.bottom, DSSpace.xl)
     }
-    .scrollIndicators(.hidden)
     .dsPageBackground()
+    // A warning tap when the check found changes. Nothing on the two quiet
+    // results: a buzz there would be the phone making a point it cannot make.
+    .sensoryFeedback(.warning, trigger: warningTick)
     .task {
+      if outcome.state == .signalsDetected {
+        try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
+        warningTick += 1
+      }
       while secondsRemaining > 0 {
         try? await Task.sleep(for: .seconds(1))
         guard !Task.isCancelled else { return }
@@ -67,89 +78,126 @@ struct DSIntegratedResultScreen: View {
     }
   }
 
-  private var verdict: some View {
-    VStack(alignment: .leading, spacing: DSSpace.md) {
-      if isSample {
-        DSBadge(text: "Sample result", tint: DSPalette.textSecondary)
-      }
+  // MARK: - Header
 
-      HStack(alignment: .top, spacing: DSSpace.md) {
-        Rectangle()
-          .fill(stateTint)
-          .frame(width: 3)
-        VStack(alignment: .leading, spacing: DSSpace.sm) {
-          Text(outcome.title)
-            .font(DSFont.hero)
-            .dsHeroTracking()
-            .foregroundStyle(DSPalette.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-          Text(outcome.message)
-            .font(DSFont.body)
-            .foregroundStyle(DSPalette.textSecondary)
-            .dsReadingLine()
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
-      .fixedSize(horizontal: false, vertical: true)
-
-      if isSample {
-        Text(sampleDisclosure)
-          .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textMuted)
-      }
+  private var headerStyle: DSHeaderStyle {
+    switch outcome.state {
+    case .signalsDetected: .attention
+    case .inconclusive: .unclear
+    case .noSignalsDetected: .quiet
     }
   }
 
-  private var stateTint: Color {
-    outcome.state == .signalsDetected ? DSPalette.accent : DSPalette.textMuted
+  private var verdict: some View {
+    VStack(spacing: 0) {
+      if isSample {
+        DSHeaderChip(text: "Sample result")
+          .dsSettle(delay: 0.3, from: -16)
+          .padding(.bottom, DSSpace.sm + 2)
+      }
+
+      Text(outcome.title)
+        .dsDisplayFont(size: 40)
+        .dsHeroTracking()
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+        .dsSettle(delay: 0.36)
+
+      Text(outcome.message)
+        .font(.system(.body, weight: .semibold))
+        .lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 330)
+        .padding(.top, DSSpace.xs + 2)
+        .dsSettle(delay: 0.42)
+
+      if !outcome.details.isEmpty {
+        readingSegments
+          .padding(.top, DSSpace.md + 2)
+      }
+
+      if let countLine {
+        countLine
+          .font(DSFont.calloutStrong)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, DSSpace.xs + 1)
+          .dsSettle(delay: 0.52, from: 0)
+      }
+    }
+    .padding(.top, DSSpace.xs)
+  }
+
+  /// One mark per reading, in the order of the rows below: solid for outside
+  /// the usual range, faint for within it, an outline for not measured. A
+  /// picture of the rows, not a score.
+  private var readingSegments: some View {
+    HStack(spacing: 5) {
+      ForEach(Array(outcome.details.enumerated()), id: \.element.id) { index, detail in
+        segment(detail)
+          .frame(height: 7)
+          .scaleEffect(
+            x: segmentsShown || reduceMotion || !isOutside(detail) ? 1 : 0.2, anchor: .leading
+          )
+          .opacity(segmentsShown ? 1 : 0)
+          .animation(
+            reduceMotion
+              ? DSMotion.reducedFade
+              : DSMotion.glide.delay(0.6 + Double(index) * 0.12),
+            value: segmentsShown)
+      }
+    }
+    .onAppear { segmentsShown = true }
+    .accessibilityHidden(true)
+  }
+
+  @ViewBuilder
+  private func segment(_ detail: SignalDetail) -> some View {
+    if !detail.wasMeasured {
+      Capsule().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5)
+    } else if detail.concern {
+      Capsule().fill(Color.white)
+    } else {
+      Capsule().fill(Color.white.opacity(0.28))
+    }
+  }
+
+  private func isOutside(_ detail: SignalDetail) -> Bool {
+    detail.wasMeasured && detail.concern
+  }
+
+  /// The sentence under the marks. It counts readings and nothing else: there
+  /// is no composite number anywhere on this screen.
+  private var countLine: DSCountUp? {
+    let measured = measuredDetails.count
+    let moved = measuredDetails.filter(\.concern).count
+    switch outcome.state {
+    case .signalsDetected, .noSignalsDetected:
+      guard measured > 0 else {
+        return outcome.state == .signalsDetected
+          ? DSCountUp(value: 0) { _ in "No tasks measured. Your report determined this result." }
+          : nil
+      }
+      let noun = moved == 1 ? "reading" : "readings"
+      return DSCountUp(value: moved, delay: 0.7) {
+        "\($0) of \(measured) measured \(noun) outside your usual range"
+      }
+    case .inconclusive:
+      let total = outcome.details.count
+      let missing = total - measured
+      guard missing > 0 else { return nil }
+      let noun = total == 1 ? "reading" : "readings"
+      return DSCountUp(value: missing, delay: 0.7) {
+        "\($0) of \(total) \(noun) couldn’t be measured"
+      }
+    }
   }
 
   private var sampleDisclosure: String {
     #if INTERNAL_BUILD
-    "No live measurement or Guardian request was used."
+    "Sample result. No live measurement or Guardian request was used."
     #else
-    "No live measurement was used."
+    "Sample result. No live measurement was used."
     #endif
-  }
-
-  private var movedCount: some View {
-    let moved = measuredDetails.filter(\.concern).count
-    let total = measuredDetails.count
-
-    return Group {
-      if total == 0 {
-        VStack(alignment: .leading, spacing: DSSpace.xxs) {
-          Text("No tasks measured")
-            .font(DSFont.title)
-            .foregroundStyle(DSPalette.textSecondary)
-          Text("Your report determined this result.")
-            .font(DSFont.footnote)
-            .foregroundStyle(DSPalette.textMuted)
-        }
-        .accessibilityElement(children: .combine)
-      } else {
-        HStack(alignment: .firstTextBaseline, spacing: DSSpace.xs) {
-          Text("\(moved)")
-            .font(DSFont.figureLarge)
-            .monospacedDigit()
-            .dsHeroTracking()
-            .foregroundStyle(DSPalette.accent)
-          VStack(alignment: .leading, spacing: DSSpace.xxs) {
-            Text("of \(total) measured")
-              .font(DSFont.title)
-              .foregroundStyle(DSPalette.textSecondary)
-            Text(moved == 1 ? "reading outside your usual range" : "readings outside your usual range")
-              .font(DSFont.footnote)
-              .foregroundStyle(DSPalette.textMuted)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(moved) of \(total) measured readings outside your usual range")
-      }
-    }
   }
 
   #if INTERNAL_BUILD
@@ -158,7 +206,7 @@ struct DSIntegratedResultScreen: View {
       HStack(alignment: .top, spacing: DSSpace.sm) {
         Image(systemName: guardianAlertSystemImage)
           .font(.system(size: 21, weight: .semibold))
-          .foregroundStyle(guardianNeedsAttention ? DSPalette.accent : DSPalette.textSecondary)
+          .foregroundStyle(guardianNeedsAttention ? DSPalette.accentInk : DSPalette.textPrimary)
           .symbolEffect(
             .pulse,
             options: reduceMotion || guardianAlertState != .requestingHelp ? .nonRepeating : .repeating
@@ -171,7 +219,7 @@ struct DSIntegratedResultScreen: View {
             .foregroundStyle(DSPalette.textPrimary)
           Text(guardianAlertMessage)
             .font(DSFont.footnote)
-            .foregroundStyle(DSPalette.textSecondary)
+            .foregroundStyle(DSPalette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -192,11 +240,8 @@ struct DSIntegratedResultScreen: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(DSSpace.lg)
-    .background(
-      RoundedRectangle(cornerRadius: DSRadius.large, style: .continuous)
-        .fill(guardianNeedsAttention ? DSPalette.accentWash : DSPalette.surface)
-    )
+    .padding(DSSpace.md)
+    .dsCardSurface()
   }
 
   private var guardianNeedsAttention: Bool {
@@ -245,33 +290,39 @@ struct DSIntegratedResultScreen: View {
   }
   #endif
 
-  private var getHome: some View {
-    DSSection("Get home without driving") {
-      VStack(alignment: .leading, spacing: DSSpace.md) {
-        Text(interventionDisclosure)
-          .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textSecondary)
-          .dsReadingLine()
-          .fixedSize(horizontal: false, vertical: true)
+  // MARK: - Get home
 
-        if safetyPlan.hasRideDestination {
-          HStack(alignment: .top, spacing: DSSpace.sm) {
-            Image(systemName: "mappin.and.ellipse")
-              .foregroundStyle(DSPalette.accent)
-            VStack(alignment: .leading, spacing: DSSpace.xxs) {
-              Text(safetyPlan.destinationDisplayName)
-                .font(DSFont.headline)
-                .foregroundStyle(DSPalette.textPrimary)
-              Text(safetyPlan.trimmedHomeAddress)
-                .font(DSFont.footnote)
-                .foregroundStyle(DSPalette.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+  /// The way home, first under the header on every result: the map of the
+  /// saved place when there is one, the ride, then the people.
+  private var getHome: some View {
+    VStack(spacing: 0) {
+      if let place = safetyPlan.confirmedHomePlace {
+        DSHomePlaceMap(
+          place: place,
+          placeName: safetyPlan.destinationDisplayName,
+          height: dynamicTypeSize.isAccessibilitySize ? 84 : 104,
+          cornerRadius: 0
+        )
+      }
+
+      VStack(spacing: DSSpace.sm) {
+        VStack(spacing: 3) {
+          Text("Get home without driving")
+            .font(.system(.title3, weight: .heavy))
+            .tracking(-0.2)
+            .accessibilityAddTraits(.isHeader)
+          if safetyPlan.hasRideDestination {
+            Text("\(safetyPlan.destinationDisplayName), \(safetyPlan.trimmedHomeAddress)")
+              .font(DSFont.subheadline)
+              .fixedSize(horizontal: false, vertical: true)
           }
         }
+        .foregroundStyle(DSPalette.textPrimary)
+        .multilineTextAlignment(.center)
 
         Button("Open \(safetyPlan.preferredRide)", action: openRide)
           .buttonStyle(DSPrimaryButtonStyle())
+          .padding(.top, DSSpace.xxs)
 
         if let lead = safetyPlan.leadContact {
           Group {
@@ -287,16 +338,20 @@ struct DSIntegratedResultScreen: View {
         } else {
           Text("Add a trusted contact in your Safety Plan to call or message from here.")
             .font(DSFont.footnote)
-            .foregroundStyle(DSPalette.textMuted)
+            .foregroundStyle(DSPalette.textPrimary)
+            .multilineTextAlignment(.center)
         }
+
+        Text(interventionDisclosure)
+          .font(DSFont.footnote)
+          .foregroundStyle(DSPalette.textPrimary)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(DSSpace.lg)
-      .background(
-        RoundedRectangle(cornerRadius: DSRadius.large, style: .continuous)
-          .fill(DSPalette.accentWash)
-      )
+      .padding(DSSpace.md)
     }
+    .frame(maxWidth: .infinity)
+    .dsCardSurface()
   }
 
   /// The lead contact's actions, sized as today. Only the actions the user
@@ -334,7 +389,7 @@ struct DSIntegratedResultScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
       }
-      .buttonStyle(DSTertiaryButtonStyle(tint: DSPalette.textSecondary))
+      .buttonStyle(DSTertiaryButtonStyle(tint: DSPalette.textPrimary))
       .accessibilityLabel("More contacts, \(others.count)")
       .accessibilityValue(showsMoreContacts ? "Expanded" : "Collapsed")
 
@@ -350,7 +405,7 @@ struct DSIntegratedResultScreen: View {
     }
   }
 
-  /// White, not orange: the ride stays the only orange action on the card.
+  /// Plain text, not filled: the ride stays the one filled action on the card.
   private func otherContactRow(_ contact: GuardianContact) -> some View {
     let layout =
       dynamicTypeSize.isAccessibilitySize
@@ -387,74 +442,173 @@ struct DSIntegratedResultScreen: View {
     return "Ride, call, and message actions only happen when you tap them."
   }
 
+  // MARK: - Measurements
+
   private var measurements: some View {
-    DSSection("Measurements") {
-      DSRows {
-        // No eye task ran (no TrueDepth camera, or the check ended at the
-        // self-report question), so there is no percentage to print. 0% reads
-        // as a ruined capture and 100% as a perfect one; both describe a
-        // recording that never happened.
-        DSValueRow(
-          label: "Capture quality",
-          value: outcome.measuredCapture
-            ? "\(Int(outcome.qualityScore * 100))%" : "Not measured",
-          tint: outcome.measuredCapture ? DSPalette.textPrimary : DSPalette.textMuted
-        )
-        .padding(.vertical, DSSpace.sm)
+    VStack(alignment: .leading, spacing: 0) {
+      // No eye task ran (no TrueDepth camera, or the check ended at the
+      // self-report question), so there is no percentage to print. 0% reads
+      // as a ruined capture and 100% as a perfect one; both describe a
+      // recording that never happened.
+      measureRow(
+        label: "Capture quality",
+        value: outcome.measuredCapture ? "\(Int(outcome.qualityScore * 100))%" : nil,
+        tag: outcome.measuredCapture ? nil : .notMeasured
+      )
 
-        ForEach(outcome.details) { detail in
-          DSSeparator()
-          measurementRow(detail)
+      ForEach(outcome.details) { detail in
+        DSSeparator()
+        measureRow(label: detail.label, value: detail.value, tag: tag(for: detail))
+      }
+
+      VStack(alignment: .leading, spacing: DSSpace.xs) {
+        // A quiet headline can sit above an orange row: the engine allows
+        // fewer than half the measures to move before it says changes were
+        // detected. Say so here, beside the rows, rather than leave the two
+        // to disagree.
+        if outcome.state == .noSignalsDetected, quietMovedCount > 0 {
+          Text(quietMovedNote)
         }
+        if isSample {
+          Text(sampleDisclosure)
+        }
+        Text("These measurements explain what contributed. They are not clinical readings.")
       }
+      .font(DSFont.footnote)
+      .foregroundStyle(DSPalette.textPrimary)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.vertical, DSSpace.sm)
+    }
+    .padding(.horizontal, DSSpace.md)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .dsCardSurface()
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Measurements")
+  }
 
-      // A quiet headline can sit above an orange row: the engine allows fewer
-      // than half the measures to move before it says changes were detected.
-      // Say so here, beside the rows, rather than leave the two to disagree.
-      if outcome.state == .noSignalsDetected, quietMovedCount > 0 {
-        Text(quietMovedNote)
-          .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, DSSpace.sm)
+  /// The three things a reading can be. Told apart by shape as well as
+  /// colour: an orange wash, a soft fill, an outline.
+  private enum ReadingTag {
+    case outside, usual, notMeasured
+
+    var short: String {
+      switch self {
+      case .outside: "Outside usual"
+      case .usual: "Usual range"
+      case .notMeasured: "Not measured"
       }
+    }
 
-      Text("These measurements explain what contributed. They are not clinical readings.")
-        .font(DSFont.footnote)
-        .foregroundStyle(DSPalette.textMuted)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, DSSpace.sm)
+    /// What VoiceOver says, and what the row used to print in full.
+    var spoken: String {
+      switch self {
+      case .outside: "Outside usual range"
+      case .usual: "Within usual range"
+      case .notMeasured: "Not measured"
+      }
     }
   }
 
-  private var privateContext: some View {
-    DSSection("Private to you") {
-      DSCard {
-        VStack(alignment: .leading, spacing: DSSpace.xs) {
-          Text(
-            "This result is private context for you. It is not evidence for a parent, partner, employer, school, insurer, or authority."
-          )
-          .font(DSFont.body)
-          .foregroundStyle(DSPalette.textPrimary)
-          .dsReadingLine()
+  private func tag(for detail: SignalDetail) -> ReadingTag {
+    if !detail.wasMeasured { return .notMeasured }
+    return detail.concern ? .outside : .usual
+  }
 
-          Text(
-            "You do not owe anyone this screen. No Sober result can prove sobriety, impairment, honesty, or fitness to drive."
-          )
-          .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textSecondary)
-          .dsReadingLine()
+  private func measureRow(label: String, value: String?, tag: ReadingTag?) -> some View {
+    let name = Text(label)
+      .font(DSFont.subheadlineStrong)
+      .foregroundStyle(DSPalette.textPrimary)
+      .fixedSize(horizontal: false, vertical: true)
+    // A reading that was not taken has no value to print; its tag says so.
+    let shownValue = tag == .notMeasured ? nil : value
+    let figure = shownValue.map {
+      Text($0)
+        .font(DSFont.subheadlineStrong)
+        .monospacedDigit()
+        .foregroundStyle(DSPalette.textPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    let marker = tag.map(tagView)
+
+    return Group {
+      if dynamicTypeSize.isAccessibilitySize {
+        VStack(alignment: .leading, spacing: DSSpace.xxs) {
+          name
+          figure
+          marker
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } else {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: DSSpace.xs + 2) {
+            name.lineLimit(1)
+            Spacer(minLength: DSSpace.xs)
+            figure.lineLimit(1)
+            marker
+          }
+          VStack(alignment: .leading, spacing: DSSpace.xxs + 2) {
+            HStack(spacing: DSSpace.xs) {
+              name
+              Spacer(minLength: DSSpace.xs)
+              marker
+            }
+            figure
+          }
         }
       }
+    }
+    .frame(minHeight: DSHit.minimum)
+    .padding(.vertical, DSSpace.xs)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label)
+    .accessibilityValue([shownValue, tag?.spoken].compactMap { $0 }.joined(separator: ", "))
+  }
+
+  private func tagView(_ tag: ReadingTag) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+    return Text(tag.short)
+      .font(.system(.caption, weight: .bold))
+      .foregroundStyle(tag == .outside ? DSPalette.accentInk : DSPalette.textPrimary)
+      .padding(.horizontal, 9)
+      .padding(.vertical, 4)
+      .background {
+        switch tag {
+        case .outside: shape.fill(DSPalette.accentWash)
+        case .usual: shape.fill(DSPalette.surfaceRaised)
+        case .notMeasured: shape.strokeBorder(DSPalette.separator, lineWidth: 1)
+        }
+      }
+      .fixedSize()
+  }
+
+  private var privateContext: some View {
+    DSCard(padding: DSSpace.md) {
+      VStack(alignment: .leading, spacing: DSSpace.xs) {
+        Text("Private to you")
+          .font(DSFont.headline)
+          .accessibilityAddTraits(.isHeader)
+        Text(
+          "This result is private context for you. It is not evidence for a parent, partner, employer, school, insurer, or authority."
+        )
+        .font(DSFont.subheadline)
+        .dsReadingLine()
+
+        Text(
+          "You do not owe anyone this screen. No Sober result can prove sobriety, impairment, honesty, or fitness to drive."
+        )
+        .font(DSFont.footnote)
+        .dsReadingLine()
+      }
+      .foregroundStyle(DSPalette.textPrimary)
     }
   }
 
   private var acknowledgement: some View {
-    DSCard {
+    DSCard(padding: DSSpace.md) {
       VStack(alignment: .leading, spacing: DSSpace.sm) {
         Toggle(isOn: $acknowledged) {
           Text("I understand this result does not mean I’m sober or safe to drive.")
-            .font(DSFont.body)
+            .font(DSFont.subheadlineStrong)
             .foregroundStyle(DSPalette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -464,7 +618,7 @@ struct DSIntegratedResultScreen: View {
           Text("Safety message remains on screen for \(secondsRemaining) more second\(secondsRemaining == 1 ? "" : "s").")
             .font(DSFont.footnote)
             .monospacedDigit()
-            .foregroundStyle(DSPalette.textMuted)
+            .foregroundStyle(DSPalette.textPrimary)
             .contentTransition(.numericText())
             .animation(reduceMotion ? nil : DSMotion.standard, value: secondsRemaining)
         }
@@ -494,55 +648,6 @@ struct DSIntegratedResultScreen: View {
 
   private var measuredDetails: [SignalDetail] {
     outcome.details.filter(\.wasMeasured)
-  }
-
-  private func readingStatus(_ detail: SignalDetail) -> String {
-    if !detail.wasMeasured { return "Not measured" }
-    return detail.concern ? "Outside usual range" : "Within usual range"
-  }
-
-  private func readingTint(_ detail: SignalDetail) -> Color {
-    detail.wasMeasured && detail.concern ? DSPalette.accent : DSPalette.textMuted
-  }
-
-  private func measurementRow(_ detail: SignalDetail) -> some View {
-    Group {
-      if dynamicTypeSize.isAccessibilitySize {
-        VStack(alignment: .leading, spacing: DSSpace.xxs) {
-          measurementLabel(detail)
-          measurementValue(detail)
-        }
-      } else {
-        HStack(alignment: .firstTextBaseline, spacing: DSSpace.sm) {
-          measurementLabel(detail)
-          Spacer(minLength: DSSpace.sm)
-          measurementValue(detail)
-        }
-      }
-    }
-    .frame(minHeight: DSHit.minimum)
-    .padding(.vertical, DSSpace.sm)
-    .accessibilityElement(children: .combine)
-  }
-
-  private func measurementLabel(_ detail: SignalDetail) -> some View {
-    VStack(alignment: .leading, spacing: DSSpace.xxs) {
-      Text(detail.label)
-        .font(DSFont.body)
-        .foregroundStyle(DSPalette.textPrimary)
-      Text(readingStatus(detail))
-        .font(DSFont.caption)
-        .foregroundStyle(readingTint(detail))
-    }
-  }
-
-  private func measurementValue(_ detail: SignalDetail) -> some View {
-    Text(detail.value)
-      .font(DSFont.subheadline)
-      .monospacedDigit()
-      .foregroundStyle(DSPalette.textSecondary)
-      .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-      .fixedSize(horizontal: false, vertical: true)
   }
 
   private func openRide() {

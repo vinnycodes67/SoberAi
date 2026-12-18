@@ -2,7 +2,9 @@ import SwiftUI
 
 // MARK: - Buttons
 //
-// Four roles, one sizing system. A screen with two primaries has no primary.
+// One main button per screen. It is ink (black on paper, white on near-black);
+// on the orange header it is white instead, via `DSHeaderButtonStyle`. Every
+// filled button gives a light tap when pressed.
 
 /// The single most important action on a screen.
 struct DSPrimaryButtonStyle: ButtonStyle {
@@ -24,13 +26,48 @@ struct DSPrimaryButtonStyle: ButtonStyle {
         .padding(.horizontal, DSSpace.sm)
         .frame(maxWidth: .infinity)
         .frame(minHeight: DSHit.primary)
-        .foregroundStyle(DSPalette.onAccent)
+        .foregroundStyle(DSPalette.onPrimary)
         .background(
           RoundedRectangle(cornerRadius: DSRadius.medium, style: .continuous)
-            .fill(DSPalette.accent)
+            .fill(DSPalette.primaryFill)
         )
-        .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.4)
-        .animation(reduceMotion ? nil : DSMotion.quick, value: configuration.isPressed)
+        .opacity(isEnabled ? (configuration.isPressed ? 0.88 : 1) : 0.4)
+        .dsPressFeel(configuration.isPressed, reduceMotion: reduceMotion)
+    }
+  }
+}
+
+/// The main action when it sits on the orange or graphite header: white, with
+/// an orange-red label on orange and an ink label on graphite.
+struct DSHeaderButtonStyle: ButtonStyle {
+  var style: DSHeaderStyle = .attention
+
+  func makeBody(configuration: Configuration) -> StyleContent {
+    StyleContent(configuration: configuration, style: style)
+  }
+
+  struct StyleContent: View {
+    let configuration: ButtonStyle.Configuration
+    let style: DSHeaderStyle
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+      configuration.label
+        .font(DSFont.headline)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, DSSpace.sm)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: DSHit.primary)
+        .foregroundStyle(style == .attention ? DSPalette.headerButtonLabel : Color(dsHex: 0x16151A))
+        .background(
+          RoundedRectangle(cornerRadius: DSRadius.medium, style: .continuous)
+            .fill(Color.white)
+            .shadow(color: Color(dsHex: 0x501400).opacity(0.28), radius: 12, y: 10)
+        )
+        .opacity(isEnabled ? (configuration.isPressed ? 0.92 : 1) : 0.5)
+        .dsPressFeel(configuration.isPressed, reduceMotion: reduceMotion)
     }
   }
 }
@@ -49,21 +86,24 @@ struct DSSecondaryButtonStyle: ButtonStyle {
     var body: some View {
       configuration.label
         .font(DSFont.headline)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, DSSpace.sm)
         .frame(maxWidth: .infinity)
         .frame(minHeight: DSHit.control)
         .foregroundStyle(DSPalette.textPrimary)
         .background(
           RoundedRectangle(cornerRadius: DSRadius.medium, style: .continuous)
-            .fill(configuration.isPressed ? DSPalette.surfaceRaised : DSPalette.surface)
+            .fill(DSPalette.surfaceRaised)
         )
-        .animation(reduceMotion ? nil : DSMotion.quick, value: configuration.isPressed)
+        .opacity(configuration.isPressed ? 0.7 : 1)
+        .dsPressFeel(configuration.isPressed, reduceMotion: reduceMotion)
     }
   }
 }
 
 /// Low emphasis. Text only.
 struct DSTertiaryButtonStyle: ButtonStyle {
-  var tint: Color = DSPalette.accent
+  var tint: Color = DSPalette.accentInk
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -85,6 +125,17 @@ struct DSPressStyle: ButtonStyle {
     configuration.label
       .opacity(configuration.isPressed ? 0.55 : 1)
       .animation(reduceMotion ? nil : DSMotion.quick, value: configuration.isPressed)
+  }
+}
+
+extension View {
+  /// What a filled button does under a finger: it gives slightly, and the
+  /// phone answers with a light tap. Reduce Motion keeps the tap and drops the
+  /// movement.
+  fileprivate func dsPressFeel(_ pressed: Bool, reduceMotion: Bool) -> some View {
+    scaleEffect(pressed && !reduceMotion ? 0.965 : 1)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: pressed)
+      .sensoryFeedback(.impact(weight: .light), trigger: pressed) { _, isPressed in isPressed }
   }
 }
 
@@ -121,7 +172,7 @@ struct DSSection<Content: View>: View {
           if let action {
             Button(action.label, action: action.perform)
               .font(DSFont.footnoteStrong)
-              .foregroundStyle(DSPalette.accent)
+              .foregroundStyle(DSPalette.accentInk)
           }
         }
       }
@@ -137,13 +188,12 @@ struct DSSeparator: View {
   }
 }
 
-/// A card: a soft surface with generous padding and a large radius. No
-/// border, no shadow. Elevation is communicated by fill alone.
+/// A card: a white (or raised graphite) surface with a large radius and one
+/// soft shadow.
 struct DSCard<Content: View>: View {
   var padding: CGFloat = DSSpace.lg
-  /// The one specular edge in the system. Reserve it for a screen's hero
-  /// surface; applied to every card it stops being emphasis and becomes
-  /// texture.
+  /// A fine ink edge. Reserve it for a screen's one emphasised surface;
+  /// applied to every card it stops being emphasis and becomes texture.
   var highlighted: Bool = false
   @ViewBuilder var content: Content
 
@@ -151,23 +201,44 @@ struct DSCard<Content: View>: View {
     content
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(padding)
-      .background(
-        RoundedRectangle(cornerRadius: DSRadius.large, style: .continuous)
-          .fill(DSPalette.surface)
-      )
+      .dsCardSurface()
       .overlay {
         if highlighted {
           RoundedRectangle(cornerRadius: DSRadius.large, style: .continuous)
-            .strokeBorder(
-              LinearGradient(
-                colors: [Color.white.opacity(0.10), Color.white.opacity(0.02)],
-                startPoint: .top,
-                endPoint: .bottom
-              ),
-              lineWidth: 0.5
-            )
+            .strokeBorder(DSPalette.textPrimary.opacity(0.16), lineWidth: 1)
         }
       }
+  }
+}
+
+extension View {
+  /// The card ground on its own, for a card whose content runs edge to edge
+  /// (a map across the top, rows with hairlines).
+  func dsCardSurface(radius: CGFloat = DSRadius.large) -> some View {
+    modifier(DSCardSurfaceModifier(radius: radius))
+  }
+}
+
+private struct DSCardSurfaceModifier: ViewModifier {
+  let radius: CGFloat
+  @Environment(\.colorScheme) private var colorScheme
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    content
+      .background {
+        if colorScheme == .dark {
+          // A shadow does nothing on near-black; a faint rim does its job.
+          shape.fill(DSPalette.surface)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 15, y: 14)
+        } else {
+          shape.fill(DSPalette.surface)
+            .shadow(color: Color(dsHex: 0x16151A).opacity(0.05), radius: 1, y: 1)
+            .shadow(color: Color(dsHex: 0x16151A).opacity(0.08), radius: 15, y: 12)
+        }
+      }
+      .clipShape(shape)
   }
 }
 
@@ -211,7 +282,7 @@ struct DSRow<Trailing: View>: View {
     let content = HStack(spacing: DSSpace.sm) {
       VStack(alignment: .leading, spacing: DSSpace.xxs) {
         Text(title)
-          .font(DSFont.body)
+          .font(DSFont.headline)
           .foregroundStyle(DSPalette.textPrimary)
         if let detail {
           Text(detail)
@@ -229,8 +300,8 @@ struct DSRow<Trailing: View>: View {
       }
       if showsChevron {
         Image(systemName: "chevron.right")
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(DSPalette.textMuted.opacity(0.6))
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(DSPalette.idle)
           .accessibilityHidden(true)
       }
     }
@@ -280,7 +351,7 @@ struct DSValueRow: View {
 
   private var valueText: some View {
     Text(value)
-      .font(DSFont.body)
+      .font(DSFont.headline)
       .monospacedDigit()
       .foregroundStyle(tint)
       .fixedSize(horizontal: false, vertical: true)
@@ -290,17 +361,17 @@ struct DSValueRow: View {
 /// A quiet state marker.
 struct DSBadge: View {
   let text: String
-  var tint: Color = DSPalette.textMuted
+  var tint: Color = DSPalette.textPrimary
 
   var body: some View {
     Text(text)
-      .font(DSFont.footnote)
+      .font(DSFont.footnoteStrong)
       .foregroundStyle(tint)
       .padding(.horizontal, DSSpace.sm)
       .padding(.vertical, DSSpace.xxs + 1)
       .background(
         RoundedRectangle(cornerRadius: DSRadius.small, style: .continuous)
-          .fill(tint.opacity(0.12))
+          .fill(tint.opacity(0.10))
       )
   }
 }
@@ -310,6 +381,8 @@ struct DSBadge: View {
 struct DSStepMeter: View {
   let filled: Int
   let total: Int
+  /// On the orange header the marks are white, not orange.
+  var onHeader = false
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -317,13 +390,18 @@ struct DSStepMeter: View {
     HStack(spacing: DSSpace.xxs + 1) {
       ForEach(0..<total, id: \.self) { index in
         Capsule()
-          .fill(index < filled ? DSPalette.accent : DSPalette.surfaceRaised)
-          .frame(height: 4)
+          .fill(fill(index < filled))
+          .frame(height: onHeader ? 7 : 6)
           .animation(reduceMotion ? nil : DSMotion.standard, value: filled)
       }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(filled) of \(total) complete")
+  }
+
+  private func fill(_ on: Bool) -> Color {
+    if onHeader { return on ? DSPalette.onHeader : DSPalette.onHeader.opacity(0.28) }
+    return on ? DSPalette.accent : DSPalette.surfaceRaised
   }
 }
 
@@ -363,9 +441,17 @@ extension View {
     background(DSPalette.background.ignoresSafeArea())
   }
 
-  /// Staggered fade-in for a screen's blocks.
+  /// Staggered fade-in for a screen's blocks. A fade only: the eye tasks use
+  /// it, and nothing there should travel.
   func dsAppear(_ order: Int = 0) -> some View {
     modifier(DSAppearModifier(order: order))
+  }
+
+  /// Content settling into place after the header has swept down: it fades in
+  /// while rising (or dropping, for a negative `from`) a short way. Reduce
+  /// Motion makes it a fade.
+  func dsSettle(delay: Double = 0, from offset: CGFloat = 24) -> some View {
+    modifier(DSSettleModifier(delay: delay, offset: offset))
   }
 }
 
@@ -384,6 +470,58 @@ private struct DSAppearModifier: ViewModifier {
           visible = true
         } else {
           withAnimation(DSMotion.entrance(order)) { visible = true }
+        }
+      }
+  }
+}
+
+private struct DSSettleModifier: ViewModifier {
+  let delay: Double
+  let offset: CGFloat
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var visible = false
+
+  func body(content: Content) -> some View {
+    content
+      .opacity(visible ? 1 : 0)
+      .offset(y: visible || reduceMotion ? 0 : offset)
+      .onAppear {
+        guard !visible else { return }
+        withAnimation(reduceMotion ? DSMotion.reducedFade : DSMotion.settle(delay: delay)) {
+          visible = true
+        }
+      }
+  }
+}
+
+/// A whole number that counts up to its value once, when it appears, inside
+/// whatever sentence `text` builds around it. Under Reduce Motion, and to
+/// VoiceOver always, it is simply the finished sentence.
+struct DSCountUp: View {
+  let value: Int
+  var delay: Double = 0.5
+  var text: (Int) -> String = { "\($0)" }
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var shown: Int?
+
+  var body: some View {
+    Text(text(shown ?? (reduceMotion ? value : 0)))
+      .monospacedDigit()
+      .contentTransition(.numericText())
+      .accessibilityLabel(text(value))
+      .task(id: value) {
+        guard !reduceMotion, value > 0 else {
+          shown = value
+          return
+        }
+        shown = 0
+        try? await Task.sleep(for: .seconds(delay))
+        for step in 1...value {
+          guard !Task.isCancelled else { return }
+          withAnimation(DSMotion.quick) { shown = step }
+          try? await Task.sleep(for: .milliseconds(110))
         }
       }
   }

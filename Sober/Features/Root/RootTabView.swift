@@ -46,24 +46,43 @@ struct RootTabView: View {
     .background(DSPalette.background.ignoresSafeArea())
     .safeAreaInset(edge: .bottom, spacing: 0) {
       DSTabBar(selection: tabSelection)
-        .padding(.top, DSSpace.xs)
-        // The bar is a floating capsule with transparent space beside and below
-        // it. The inset keeps the last row reachable, but at rest the next rows
-        // showed through those gaps and read as text cut in half. An opaque
-        // ground down through the home indicator hides what is behind the bar.
-        .background(DSPalette.background.ignoresSafeArea(edges: .bottom))
+        .padding(.top, DSSpace.sm)
+        // The bar floats, with open space beside and below it. Left clear,
+        // the next rows showed through those gaps and read as text cut in
+        // half; painted solid, the bar stopped being glass. So the page
+        // fades out beneath it: rows dissolve before they reach the bar's
+        // edges, and the bar still has something behind it to blur.
+        .background {
+          LinearGradient(
+            stops: [
+              .init(color: DSPalette.background.opacity(0), location: 0),
+              .init(color: DSPalette.background.opacity(0.92), location: 0.45),
+              .init(color: DSPalette.background, location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom
+          )
+          .ignoresSafeArea(edges: .bottom)
+        }
     }
     // Same problem at the top: nothing masked the status bar, so headings
-    // scrolled straight under the clock and battery.
+    // scrolled straight under the clock and battery. Home is the exception:
+    // its header runs up under the status bar and looks after that itself.
     .safeAreaInset(edge: .top, spacing: 0) {
-      Color.clear
-        .frame(height: 0)
-        .background(DSPalette.background.ignoresSafeArea(edges: .top))
+      if showsStatusBarGround {
+        Color.clear
+          .frame(height: 0)
+          .background(DSPalette.background.ignoresSafeArea(edges: .top))
+      }
     }
-    .preferredColorScheme(.dark)
     .onChange(of: model.privacyLockIsLocked) { _, isLocked in
       if isLocked { requestUnlockForSelectedTab() }
     }
+  }
+
+  /// False only while Home itself is showing. A lock gate or privacy shield
+  /// standing in for a tab is an ordinary page and gets the ground.
+  private var showsStatusBarGround: Bool {
+    tab != .home
   }
 
   @ViewBuilder
@@ -164,7 +183,7 @@ private struct PrivacyLockGateView: View {
         Button(action: onUnlock) {
           if isAuthenticating {
             ProgressView()
-              .tint(DSPalette.onAccent)
+              .tint(DSPalette.onPrimary)
               .accessibilityLabel("Waiting for iOS verification")
           } else {
             Text("Unlock private screens")

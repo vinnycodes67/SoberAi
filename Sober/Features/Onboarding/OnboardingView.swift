@@ -96,7 +96,6 @@ struct OnboardingView: View {
     .soberBackground()
     .sheet(isPresented: $showingRetentionPolicy) {
       RetentionPolicyView()
-        .preferredColorScheme(.dark)
     }
   }
 

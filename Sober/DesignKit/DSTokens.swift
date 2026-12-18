@@ -3,21 +3,20 @@ import SwiftUI
 // DesignKit
 // =========
 //
-// A self-contained visual system for Sober. Every type here is prefixed `DS`
-// so it can sit alongside the existing `Palette`, `SoberCard`, and friends
-// without collision. Home, results, and Guardian Mode use these tokens; the
-// remaining legacy screens should migrate only when their designs are approved.
+// The visual system for Sober. Every type here is prefixed `DS`.
 //
-// The rules it encodes, in short:
+// The rules it encodes, in short (the full set is in DESIGN.md):
 //
-//   1. Black and grey, with a single orange that means "attention" and
-//      nothing else. If a screen has no orange, nothing on it needs you.
-//   2. Every dimension comes from `DSSpace` or `DSRadius`. An audit of the
-//      previous UI found 21 spacing values and 7 radii in ad-hoc use.
-//   3. Type is chosen by *role*, not by look. A row title is `DSFont.body`
-//      on every screen, so nothing drifts.
-//   4. Matte. No gradients, no glows, no decorative shadows. The one
-//      exception is the Liquid Glass tab bar, which is a real material.
+//   1. Warm paper in light mode, near-black in dark, and full-ink type.
+//      Hierarchy is size and weight, never grey.
+//   2. One orange that means "attention": the header on Home and on a
+//      "Changes detected" result, an out-of-range measure, the home pin.
+//      Never green.
+//   3. Every dimension comes from `DSSpace` or `DSRadius`.
+//   4. Type is chosen by *role*, not by look. A row title is
+//      `DSFont.headline` on every screen, so nothing drifts.
+//   5. Cards are white (or raised graphite) with one soft shadow. Glass is
+//      for the floating tab bar only.
 
 /// Spacing. These are the only legal values; a layout needing something
 /// between two of them is usually solving the wrong problem.
@@ -46,10 +45,12 @@ enum DSSpace {
 enum DSRadius {
   /// 10. Chips and badges.
   static let small: CGFloat = 10
-  /// 16. Buttons and inline controls.
-  static let medium: CGFloat = 16
+  /// 14. Buttons and inline controls.
+  static let medium: CGFloat = 14
   /// 22. Cards and sheets.
   static let large: CGFloat = 22
+  /// 36. The bottom corners of the header.
+  static let header: CGFloat = 36
 }
 
 /// Touch targets. 44 is Apple's floor. The primary action is larger because
@@ -60,13 +61,26 @@ enum DSHit {
   static let primary: CGFloat = 56
 }
 
-/// Motion. Every curve is an ease; nothing springs or overshoots. Motion
-/// confirms that something happened, it does not perform.
+/// Motion. It confirms that something happened and shows where things came
+/// from; it never celebrates a result. Every use checks Reduce Motion and
+/// falls back to a short fade.
 enum DSMotion {
   /// 0.18s. A press, a toggle.
   static let quick = Animation.easeOut(duration: 0.18)
   /// 0.28s. A value changing, a section appearing.
   static let standard = Animation.easeInOut(duration: 0.28)
+  /// 0.2s. What every movement becomes under Reduce Motion.
+  static let reducedFade = Animation.linear(duration: 0.2)
+  /// 0.8s. The header sweeping down when a screen opens.
+  static let sweep = Animation.timingCurve(0.7, 0, 0.25, 1, duration: 0.8)
+  /// The tab pill gliding, a segment filling: a little overshoot, then rest.
+  static let glide = Animation.spring(duration: 0.38, bounce: 0.24)
+
+  /// Content settling into place after the header: fast in, long landing.
+  static func settle(delay: Double = 0) -> Animation {
+    Animation.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.6).delay(delay)
+  }
+
   /// Staggered fade for a screen's blocks, capped so a long screen never
   /// makes someone wait on choreography.
   static func entrance(_ order: Int) -> Animation {

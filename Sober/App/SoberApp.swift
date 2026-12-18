@@ -33,13 +33,11 @@ struct SoberApp: App {
     RootView()
       .environmentObject(model)
       .modifier(UITestEnvironmentModifier(configuration: .current))
-      .preferredColorScheme(.dark)
-      .tint(DSPalette.accent)
+      .tint(DSPalette.accentInk)
     #else
     RootView()
       .environmentObject(model)
-      .preferredColorScheme(.dark)
-      .tint(DSPalette.accent)
+      .tint(DSPalette.accentInk)
     #endif
   }
 }

@@ -453,17 +453,19 @@ final class CurfewContractTests: XCTestCase {
 
   // MARK: - Palette
 
+  /// The colour as drawn in dark mode. `DSPalette` follows the system
+  /// appearance; the shield is always dark, so that is the side it must match.
   func rgb(_ color: Color) -> (red: CGFloat, green: CGFloat, blue: CGFloat) {
     var red: CGFloat = 0
     var green: CGFloat = 0
     var blue: CGFloat = 0
     var alpha: CGFloat = 0
-    XCTAssertTrue(UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+    let dark = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+    XCTAssertTrue(dark.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
     return (red, green, blue)
   }
 
   func assertSameColour(_ hex: UInt32, _ design: Color, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertEqual(Color(dsHex: hex), design, "CurfewShieldPalette.\(name) drifted from DSPalette", file: file, line: line)
     let shield = rgb(Color(dsHex: hex))
     let expected = rgb(design)
     XCTAssertEqual(shield.red, expected.red, accuracy: 0.001, name, file: file, line: line)

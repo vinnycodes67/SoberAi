@@ -61,7 +61,6 @@ struct HowResultsWorkView: View {
         }
       }
     }
-    .preferredColorScheme(.dark)
   }
 
   private var header: some View {
@@ -122,6 +121,6 @@ private struct ResultEducationExample {
   let nextStep: String
 
   var tint: Color {
-    state == .signalsDetected ? DSPalette.accent : DSPalette.textMuted
+    state == .signalsDetected ? DSPalette.accentInk : DSPalette.textMuted
   }
 }

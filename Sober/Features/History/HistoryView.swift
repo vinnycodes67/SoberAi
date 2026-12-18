@@ -68,7 +68,6 @@ struct HistoryView: View {
           .navigationTitle("Your steady")
           .navigationBarTitleDisplayMode(.inline)
       }
-      .preferredColorScheme(.dark)
     }
     .onChange(of: model.privacyShieldIsVisible) { _, isShielded in
       // A presented sheet sits above its parent. Dismiss it before the app
@@ -148,7 +147,7 @@ struct HistoryView: View {
       VStack(alignment: .leading, spacing: DSSpace.xs) {
         Text("Could not load")
           .font(DSFont.headline)
-          .foregroundStyle(DSPalette.accent)
+          .foregroundStyle(DSPalette.accentInk)
         Text(error.message)
           .font(DSFont.footnote)
           .foregroundStyle(DSPalette.textSecondary)
@@ -210,7 +209,7 @@ struct HistoryView: View {
   /// orange means attention. "No changes detected" gets no colour, because it is
   /// not a pass and must not read as one.
   private func tint(for entry: CheckHistoryEntry) -> Color {
-    entry.outcome == .signalsDetected ? DSPalette.accent : DSPalette.textPrimary
+    entry.outcome == .signalsDetected ? DSPalette.accentInk : DSPalette.textPrimary
   }
 
   /// Date, then how well the capture went. Capture quality is the honest thing

@@ -63,7 +63,9 @@ something and it collides with one of these, stop and say so.
 
 ## Architecture
 
-- **Swift 6 / SwiftUI**, iOS 17 deployment target, iPhone only, dark only.
+- **Swift 6 / SwiftUI**, iOS 17 deployment target, iPhone only. Light and dark
+  follow the system; the check's tasks are locked dark because screen
+  brightness moves the measurement.
 - **XcodeGen** — `project.yml` is the source of truth; `.xcodeproj` is
   generated. Run `xcodegen generate` after adding files.
 - **Two app targets**, and this matters:
@@ -74,9 +76,10 @@ something and it collides with one of these, stop and say so.
   The split is **compile-time** (`#if INTERNAL_BUILD`), not a runtime flag. A
   script scans the shipped Release binary to prove internal route copy is absent.
 - **No backend in v1.** A Cloudflare Worker exists for Guardian, which is v1.1.
-- **DesignKit** (`Sober/DesignKit/`) is the visual system: matte near-black, one
-  orange meaning *attention only*, Satoshi type, tokens for every dimension, no
-  gradients or glows. Legacy components (`SoberCard`, `ScreenHeader`, …) now
+- **DesignKit** (`Sober/DesignKit/`) is the visual system ("G Native", see
+  `DESIGN.md`): paper or near-black, full-ink SF Pro type, one orange meaning
+  *attention only*, an orange header on Home and on a "Changes detected"
+  result, tokens for every dimension. Legacy components (`SoberCard`, `ScreenHeader`, …) now
   delegate to their DesignKit equivalents so there is one implementation each.
 
 **Public screens:** Onboarding → Home / History / Settings (tab bar) → the check

@@ -21,7 +21,6 @@ struct CurfewHostModifier: ViewModifier {
         CurfewCheckInView()
           .environmentObject(coordinator)
           .environmentObject(model)
-          .preferredColorScheme(.dark)
       }
   }
 }

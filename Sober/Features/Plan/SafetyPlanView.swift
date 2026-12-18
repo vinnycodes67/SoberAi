@@ -399,7 +399,7 @@ struct GuardianContactEditor: View {
               ForEach(issues.filter { $0 != .phoneMissing }, id: \.self) { issue in
                 Label(issue.message, systemImage: "exclamationmark.circle")
                   .font(DSFont.footnote)
-                  .foregroundStyle(DSPalette.accent)
+                  .foregroundStyle(DSPalette.accentInk)
                   .fixedSize(horizontal: false, vertical: true)
               }
             }
@@ -479,7 +479,6 @@ struct GuardianContactEditor: View {
         )
       }
     }
-    .preferredColorScheme(.dark)
     .tint(DSPalette.accent)
   }
 

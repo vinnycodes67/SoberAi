@@ -45,7 +45,6 @@ targets:
         # app's first frame without a black-to-near-black step.
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UIUserInterfaceStyle: Dark
         # Bundled typefaces for DesignKit. Satoshi ships under the Fontshare
         # Free Font Licence, which permits commercial use in apps; the EULA is
         # in Sober/Resources/Fonts.
@@ -106,7 +105,6 @@ targets:
         # app's first frame without a black-to-near-black step.
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UIUserInterfaceStyle: Dark
         UIAppFonts:
           - Satoshi-Regular.otf
           - Satoshi-Medium.otf

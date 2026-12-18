@@ -115,7 +115,7 @@ struct DSBaselinePortrait: View {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
               .fill(
                 marker >= DSPortraitTrack.concernThreshold
-                  ? DSPalette.accent : DSPalette.textPrimary
+                  ? DSPalette.accentInk : DSPalette.textPrimary
               )
               .frame(width: 3, height: 18)
               .offset(x: x)

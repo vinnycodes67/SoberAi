@@ -21,7 +21,7 @@ struct DSCountdownRing: View {
 
   private var clamped: Double { min(max(fraction, 0), 1) }
   private var needsAttention: Bool { clamped <= attentionThreshold }
-  private var tint: Color { needsAttention ? DSPalette.accent : DSPalette.textMuted }
+  private var tint: Color { needsAttention ? DSPalette.accentInk : DSPalette.textMuted }
 
   var body: some View {
     ZStack {

@@ -1,8 +1,9 @@
 import SwiftUI
 
-// 0.5s: one calm readiness card, one orange action, then the get-home plan.
-// User: someone leaving a social setting who needs to check in, find their circle,
-// or arrange a ride in under ten seconds.
+// 0.5s: an orange header that says what happens next and holds the one
+// button, then two facts, then the way home.
+// User: someone leaving a social setting who needs to check in or arrange a
+// ride in under ten seconds.
 // Emotional intent: protected and in control, never watched or judged.
 struct DSIntegratedHomeScreen: View {
   @EnvironmentObject private var model: AppModel
@@ -21,49 +22,51 @@ struct DSIntegratedHomeScreen: View {
   var onOpenFounderScenario: (FounderScenario) -> Void
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: DSSpace.xl) {
-        header.dsAppear(0)
-        readinessCard.dsAppear(1)
+    DSHeaderPage(style: .attention) {
+      header
+    } content: {
+      VStack(alignment: .leading, spacing: DSSpace.md) {
+        stats
+
+        if !model.baselineReady, lastSessionNotAdded != nil || model.localDataError == .sessions {
+          baselineNotice.dsSettle(delay: 0.74)
+        }
 
         #if INTERNAL_BUILD
         if showsScheduledCheckIn {
-          scheduledCheckInCard.dsAppear(2)
+          scheduledCheckInCard.dsSettle(delay: 0.76)
         }
         #endif
 
-        // At accessibility sizes the readiness card alone fills the screen, so
-        // the action moves to a pinned inset instead of sitting below the fold.
-        if !dynamicTypeSize.isAccessibilitySize {
-          primaryAction.dsAppear(2)
-        }
+        rideCard.dsSettle(delay: 0.76)
+
         #if INTERNAL_BUILD
-        connectedFeatures.dsAppear(4)
+        connectedFeatures.dsSettle(delay: 0.82)
         #endif
-        safetyPlanRow.dsAppear(3)
-        baselineStrip.dsAppear(4)
-        resultEducation.dsAppear(5)
+
+        moreCard.dsSettle(delay: 0.82)
 
         #if INTERNAL_BUILD
         if model.isFounderPreview {
-          founderTools.dsAppear(6)
+          founderTools.dsSettle(delay: 0.88)
         }
         #endif
 
-        evidenceNote.dsAppear(7)
+        evidenceNote.dsSettle(delay: 0.88)
       }
-      .padding(.horizontal, DSSpace.margin)
-      .padding(.top, DSSpace.sm)
+      .padding(.horizontal, DSSpace.md)
+      .padding(.top, DSSpace.md)
       .padding(.bottom, DSSpace.xxl)
     }
-    .scrollIndicators(.hidden)
     // The one thing this screen exists to do has to be reachable without
-    // scrolling at every text size. At AX5 the readiness card is taller than the
+    // scrolling at every text size. At AX5 the header is taller than the
     // display, which put "Record a baseline session" out of reach for exactly
     // the people most likely to need large text.
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if dynamicTypeSize.isAccessibilitySize {
-        primaryAction
+        Button(primaryActionTitle, action: performPrimaryAction)
+          .buttonStyle(DSPrimaryButtonStyle())
+          .accessibilityHint(primaryActionHint)
           .padding(.horizontal, DSSpace.margin)
           .padding(.vertical, DSSpace.sm)
           .background(DSPalette.background)
@@ -72,82 +75,154 @@ struct DSIntegratedHomeScreen: View {
     .dsPageBackground()
   }
 
+  // MARK: - Header
+
   private var header: some View {
-    HStack(alignment: .center) {
-      Text("Sober")
-        .font(DSFont.headline)
-        .foregroundStyle(DSPalette.textPrimary)
+    VStack(spacing: 0) {
+      HStack(spacing: DSSpace.xs + 1) {
+        DSOrbitMark()
+        Text("Sober")
+          .font(.system(.headline, weight: .bold))
+          .accessibilityAddTraits(.isHeader)
+        #if INTERNAL_BUILD
+        if model.isFounderPreview {
+          DSHeaderChip(text: "Founder build")
+        }
+        #endif
+      }
+      .dsSettle(delay: 0.38, from: -16)
+
+      Text(greeting)
+        .font(DSFont.subheadlineStrong)
+        .padding(.top, DSSpace.md + 2)
+        .dsSettle(delay: 0.44)
+
+      Text(readinessTitle)
+        .dsDisplayFont(size: 36)
+        .dsHeroTracking()
+        .lineSpacing(-2)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, DSSpace.xs)
         .accessibilityAddTraits(.isHeader)
-      Spacer()
-      #if INTERNAL_BUILD
-      if model.isFounderPreview {
-        DSBadge(text: "Founder build", tint: DSPalette.accent)
+        .dsSettle(delay: 0.48)
+
+      Text(readinessDetail)
+        .font(DSFont.calloutStrong)
+        .lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 340)
+        .padding(.top, DSSpace.xs + 2)
+        .dsSettle(delay: 0.53)
+
+      if !model.baselineReady {
+        DSStepMeter(
+          filled: min(model.baselineSessions, BaselineThresholds.requiredSessions),
+          total: BaselineThresholds.requiredSessions,
+          onHeader: true
+        )
+        .frame(maxWidth: 220)
+        .padding(.top, DSSpace.md)
+        .dsSettle(delay: 0.56)
       }
-      #endif
-      Button(action: onOpenAbout) {
-        Image(systemName: "info.circle")
-          .font(.system(size: 19, weight: .medium))
-          .foregroundStyle(DSPalette.textSecondary)
-          .frame(width: DSHit.minimum, height: DSHit.minimum)
+
+      // At accessibility sizes the action is pinned to the bottom instead.
+      if !dynamicTypeSize.isAccessibilitySize {
+        Button(primaryActionTitle, action: performPrimaryAction)
+          .buttonStyle(DSHeaderButtonStyle())
+          .accessibilityHint(primaryActionHint)
+          .padding(.top, DSSpace.margin)
+          .dsSettle(delay: 0.58)
       }
-      .buttonStyle(DSPressStyle())
-      .accessibilityLabel("About Sober")
     }
   }
 
-  private var readinessCard: some View {
-    DSCard(highlighted: true) {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: DSSpace.xs) {
-          Circle()
-            .fill(readinessNeedsAttention ? DSPalette.accent : DSPalette.textMuted)
-            .frame(width: 7, height: 7)
-          Text(readinessKicker)
-            .font(DSFont.footnoteStrong)
-            .foregroundStyle(readinessNeedsAttention ? DSPalette.accent : DSPalette.textMuted)
+  /// "Good evening, Alex", or without the name when none was given. The name
+  /// is the one typed in onboarding and never leaves this iPhone.
+  private var greeting: String {
+    let hour = Calendar.current.component(.hour, from: Date())
+    let part: String
+    switch hour {
+    case 5..<12: part = "Good morning"
+    case 12..<17: part = "Good afternoon"
+    default: part = "Good evening"
+    }
+    let name = model.userProfile.trimmedName
+    return name.isEmpty ? part : "\(part), \(name)"
+  }
+
+  // MARK: - Stats
+
+  private var stats: some View {
+    let layout =
+      dynamicTypeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(spacing: DSSpace.sm))
+      : AnyLayout(HStackLayout(spacing: DSSpace.sm))
+    return layout {
+      statCard(label: "Baseline sessions") {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+          DSCountUp(
+            value: min(model.baselineSessions, BaselineThresholds.requiredSessions), delay: 0.9)
+          Text(" of \(BaselineThresholds.requiredSessions)")
         }
+      }
+      .accessibilityLabel(
+        "\(model.baselineSessions) of \(BaselineThresholds.requiredSessions) baseline sessions recorded"
+      )
+      .dsSettle(delay: 0.64)
 
-        Text(readinessTitle)
-          .font(DSFont.hero)
-          .dsHeroTracking()
-          .foregroundStyle(DSPalette.textPrimary)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, DSSpace.xs)
-          .accessibilityAddTraits(.isHeader)
+      statCard(label: "Last check") { Text(lastCheckText) }
+        .accessibilityLabel("Last check, \(lastCheckText)")
+        .dsSettle(delay: 0.70)
+    }
+  }
 
-        Text(readinessDetail)
-          .font(DSFont.callout)
-          .foregroundStyle(DSPalette.textSecondary)
-          .dsReadingLine()
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, DSSpace.sm)
+  private func statCard<Value: View>(label: String, @ViewBuilder value: () -> Value) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      value()
+        .dsDisplayFont(size: 27, relativeTo: .title)
+        .tracking(-0.5)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+      Text(label)
+        .font(DSFont.subheadline)
+    }
+    .foregroundStyle(DSPalette.textPrimary)
+    .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+    .padding(.horizontal, DSSpace.md)
+    .dsCardSurface()
+    .accessibilityElement(children: .ignore)
+  }
 
-        if !model.baselineReady {
-          VStack(alignment: .leading, spacing: DSSpace.xs) {
-            DSStepMeter(filled: model.baselineSessions, total: BaselineThresholds.requiredSessions)
-            Text(
-              "\(model.baselineSessions) of \(BaselineThresholds.requiredSessions) baseline sessions recorded"
-            )
+  /// The date of the latest check. History sits behind Privacy Lock, so while
+  /// that is locked this card says so instead of showing the date.
+  private var lastCheckText: String {
+    if model.privacyLockIsLocked { return "Locked" }
+    guard
+      let latest = model.checkHistory
+        .filter({ $0.kind == .check })
+        .max(by: { $0.startedAt < $1.startedAt })
+    else { return "None yet" }
+    return latest.startedAt.formatted(.dateTime.month(.abbreviated).day())
+  }
+
+  /// Why the count above is not moving, where the person is looking when it
+  /// fails to move.
+  private var baselineNotice: some View {
+    DSCard(padding: DSSpace.md) {
+      VStack(alignment: .leading, spacing: DSSpace.xs) {
+        if let lastSessionNotAdded {
+          notAddedNotice(lastSessionNotAdded)
+        }
+        // An unreadable archive is quarantined, so the count above drops to
+        // zero. Without this line that reads as "your sessions are gone",
+        // and the reasonable response is to record five more rather than to
+        // recover the file.
+        if model.localDataError == .sessions {
+          Text(AppModel.LocalDataError.sessions.message)
             .font(DSFont.footnote)
-            .foregroundStyle(DSPalette.textMuted)
-
-            if let lastSessionNotAdded {
-              notAddedNotice(lastSessionNotAdded)
-            }
-
-            // An unreadable archive is quarantined, so the count above drops to
-            // zero. Without this line that reads as "your sessions are gone",
-            // and the reasonable response is to record five more rather than to
-            // recover the file.
-            if model.localDataError == .sessions {
-              Text(AppModel.LocalDataError.sessions.message)
-                .font(DSFont.footnote)
-                .foregroundStyle(DSPalette.accent)
-                .dsReadingLine()
-                .padding(.top, DSSpace.xxs)
-            }
-          }
-          .padding(.top, DSSpace.lg)
+            .foregroundStyle(DSPalette.accentInk)
+            .dsReadingLine()
         }
       }
     }
@@ -180,20 +255,10 @@ struct DSIntegratedHomeScreen: View {
           : "Not every task finished, so there was nothing complete to add. A session counts once all of its tasks are done."
       )
       .font(DSFont.footnote)
-      .foregroundStyle(DSPalette.textSecondary)
+      .foregroundStyle(DSPalette.textPrimary)
       .dsReadingLine()
     }
-    .padding(.top, DSSpace.xs)
     .accessibilityElement(children: .combine)
-  }
-
-  private var readinessNeedsAttention: Bool {
-    !model.baselineReady
-  }
-
-  private var readinessKicker: String {
-    if !model.baselineReady { return "Getting set up" }
-    return "Ready"
   }
 
   private var readinessTitle: String {
@@ -212,12 +277,6 @@ struct DSIntegratedHomeScreen: View {
     }
     #endif
     return "A private check takes about two minutes and works without an account, network, location, or notifications."
-  }
-
-  private var primaryAction: some View {
-    Button(primaryActionTitle, action: performPrimaryAction)
-      .buttonStyle(DSPrimaryButtonStyle())
-      .accessibilityHint(primaryActionHint)
   }
 
   private var primaryActionTitle: String {
@@ -289,11 +348,11 @@ struct DSIntegratedHomeScreen: View {
         HStack {
           Image(systemName: symbol)
             .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(needsAttention ? DSPalette.accent : DSPalette.textSecondary)
+            .foregroundStyle(needsAttention ? DSPalette.accentInk : DSPalette.textPrimary)
           Spacer()
           Image(systemName: "arrow.up.right")
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(DSPalette.textMuted)
+            .foregroundStyle(DSPalette.textPrimary)
             .accessibilityHidden(true)
         }
         Text(title)
@@ -301,90 +360,118 @@ struct DSIntegratedHomeScreen: View {
           .foregroundStyle(DSPalette.textPrimary)
         Text(detail)
           .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textMuted)
+          .foregroundStyle(DSPalette.textPrimary)
           .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, minHeight: 126, alignment: .topLeading)
       .padding(DSSpace.md)
-      .background(
-        RoundedRectangle(cornerRadius: DSRadius.medium, style: .continuous)
-          .fill(needsAttention ? DSPalette.accentWash : DSPalette.surface)
-      )
+      .dsCardSurface()
     }
     .buttonStyle(DSPressStyle())
     .accessibilityElement(children: .combine)
     .accessibilityHint("Opens \(title)")
   }
 
-  private var safetyPlanRow: some View {
-    DSSection("Get home") {
-      // Shown only once the person has found the address on Apple Maps, and
-      // only while the address still reads the same. Tapping opens the plan,
-      // where the place can be checked or changed.
-      if let place = model.safetyPlan.confirmedHomePlace {
-        Button(action: onOpenPlan) {
+  // MARK: - Ride
+
+  /// The way home: the Apple Maps view of the saved place when there is one,
+  /// then the ride and who can be reached. The whole card opens the Safety
+  /// Plan, where any of it can be changed.
+  private var rideCard: some View {
+    Button(action: onOpenPlan) {
+      VStack(spacing: 0) {
+        // Shown only once the person has found the address on Apple Maps, and
+        // only while the address still reads the same.
+        if let place = model.safetyPlan.confirmedHomePlace {
           DSHomePlaceMap(
             place: place,
             placeName: model.safetyPlan.destinationDisplayName,
-            height: dynamicTypeSize.isAccessibilitySize ? 96 : 132
+            height: dynamicTypeSize.isAccessibilitySize ? 96 : 132,
+            cornerRadius: 0
           )
         }
-        .buttonStyle(DSPressStyle())
-        .accessibilityHint("Opens your Safety Plan")
-        .padding(.bottom, DSSpace.xs)
-      }
-      DSRows {
-        DSRow(
-          "Safety Plan",
-          detail: safetyPlanSummary,
-          trailing: {
-            if let lead = model.safetyPlan.leadContact {
-              DSBadge(text: contactBadge(lead), tint: DSPalette.textSecondary)
-            }
-          },
-          action: onOpenPlan
-        )
-      }
-    }
-  }
-
-  private var baselineStrip: some View {
-    DSSection("Your steady", action: ("Record", onStartBaseline)) {
-      Button(action: onStartBaseline) {
-        VStack(alignment: .leading, spacing: DSSpace.sm) {
-          DSStepMeter(
-            filled: min(model.baselineSessions, BaselineThresholds.requiredSessions),
-            total: BaselineThresholds.requiredSessions)
-          Text(
-            model.baselineReady
-              ? "Your starter baseline is ready. Record only while sober and rested."
-              : "\(BaselineThresholds.requiredSessionsInWordsCapitalized) sober sessions unlock your first check."
-          )
-          .font(DSFont.footnote)
-          .foregroundStyle(DSPalette.textMuted)
-          .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: DSSpace.sm) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(rideTitle)
+              .font(DSFont.headline)
+            Text(rideDetail)
+              .font(DSFont.subheadline)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .foregroundStyle(DSPalette.textPrimary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          if !dynamicTypeSize.isAccessibilitySize {
+            contactInitials
+          }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(DSSpace.md)
-        .background(
-          RoundedRectangle(cornerRadius: DSRadius.medium, style: .continuous)
-            .fill(DSPalette.surface)
-        )
+        .padding(.horizontal, DSSpace.md)
+        .padding(.vertical, DSSpace.sm + 2)
+        .frame(minHeight: DSHit.primary)
       }
-      .buttonStyle(DSPressStyle())
+      .dsCardSurface()
     }
+    .buttonStyle(DSPressStyle())
+    .accessibilityElement(children: .ignore)
+    // Collapsing the card into one element drops the button trait with it.
+    .accessibilityAddTraits(.isButton)
+    .accessibilityLabel("Safety Plan, \(safetyPlanSummary)")
+    .accessibilityValue(contactSummary)
+    .accessibilityHint("Opens your Safety Plan")
   }
 
-  private var resultEducation: some View {
-    DSSection("Before a live check") {
-      DSRows {
-        DSRow(
-          "How results work",
-          detail: "See all three possible states without using the camera or recording a session.",
-          action: onOpenHowResultsWork
-        )
+  private var rideTitle: String {
+    model.safetyPlan.hasRideDestination ? safetyPlanSummary : "Safety Plan"
+  }
+
+  private var rideDetail: String {
+    model.safetyPlan.hasRideDestination
+      ? model.safetyPlan.trimmedHomeAddress : safetyPlanSummary
+  }
+
+  /// Up to three reachable contacts as overlapping initials, lead first.
+  private var contactInitials: some View {
+    let contacts = Array(model.safetyPlan.reachableContacts.prefix(3))
+    return HStack(spacing: -8) {
+      ForEach(Array(contacts.enumerated()), id: \.element.id) { index, contact in
+        Text(String(contact.displayName.prefix(1)).uppercased())
+          .font(.system(size: 14, weight: .bold))
+          .foregroundStyle(Color.white)
+          .frame(width: 32, height: 32)
+          .background(Circle().fill(DSPalette.avatarTints[index % DSPalette.avatarTints.count]))
+          .overlay(Circle().strokeBorder(DSPalette.surface, lineWidth: 2.5).padding(-2.5))
+          .zIndex(Double(contacts.count - index))
       }
     }
+    .padding(.leading, DSSpace.xs)
+  }
+
+  private var contactSummary: String {
+    guard let lead = model.safetyPlan.leadContact else { return "No contact added" }
+    return "Contact: \(contactBadge(lead))"
+  }
+
+  // MARK: - More
+
+  private var moreCard: some View {
+    DSRows {
+      if model.baselineReady {
+        DSRow(
+          "Add to your steady",
+          detail: "Record another baseline session, only while sober and rested.",
+          action: onStartBaseline
+        )
+        DSSeparator()
+      }
+      DSRow(
+        "How results work",
+        detail: "See all three possible states without using the camera or recording a session.",
+        action: onOpenHowResultsWork
+      )
+      DSSeparator()
+      DSRow("About Sober", detail: "What it can and cannot tell you.", action: onOpenAbout)
+    }
+    .padding(.horizontal, DSSpace.md)
+    .dsCardSurface()
   }
 
   @ViewBuilder
@@ -395,7 +482,7 @@ struct DSIntegratedHomeScreen: View {
           HStack(alignment: .top, spacing: DSSpace.sm) {
             Image(systemName: checkInIcon)
               .font(.system(size: 20, weight: .semibold))
-              .foregroundStyle(checkInNeedsAttention ? DSPalette.accent : DSPalette.textSecondary)
+              .foregroundStyle(checkInNeedsAttention ? DSPalette.accentInk : DSPalette.textPrimary)
               .frame(width: 28)
             VStack(alignment: .leading, spacing: DSSpace.xxs) {
               Text(checkInTitle)
@@ -403,7 +490,7 @@ struct DSIntegratedHomeScreen: View {
                 .foregroundStyle(DSPalette.textPrimary)
               Text(checkInDetail)
                 .font(DSFont.footnote)
-                .foregroundStyle(DSPalette.textMuted)
+                .foregroundStyle(DSPalette.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             }
           }
@@ -428,7 +515,7 @@ struct DSIntegratedHomeScreen: View {
             Text("Location is checked once on this iPhone after your tap. Your Guardian never receives the coordinate or distance."
             )
             .font(DSFont.footnote)
-            .foregroundStyle(DSPalette.textMuted)
+            .foregroundStyle(DSPalette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
           }
         }
@@ -546,17 +633,20 @@ struct DSIntegratedHomeScreen: View {
           action: { onOpenFounderScenario(.noSignals) }
         )
       }
+      .padding(.horizontal, DSSpace.md)
+      .dsCardSurface()
     }
   }
 
   private var evidenceNote: some View {
     HStack(alignment: .top, spacing: DSSpace.sm) {
       Image(systemName: "exclamationmark.shield")
-        .foregroundStyle(DSPalette.accent)
+        .foregroundStyle(DSPalette.accentInk)
       Text("Sober is not clinically validated and must not be used to decide whether to drive.")
         .font(DSFont.footnote)
-        .foregroundStyle(DSPalette.textMuted)
+        .foregroundStyle(DSPalette.textPrimary)
         .fixedSize(horizontal: false, vertical: true)
     }
+    .padding(.horizontal, DSSpace.xxs)
   }
 }

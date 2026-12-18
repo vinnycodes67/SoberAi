@@ -234,12 +234,15 @@ struct UITestFixtureView: View {
       ScreeningFlowView(
         configuration: ScreeningLaunch(mode: .check, scenario: scenario)
       )
+    // These two only ever appear inside the check flow, which is locked to
+    // the dark scheme, so the fixture shows them the same way.
     case .interrupted:
       InterruptedTaskView(
         taskName: "the reaction task",
         onRestartTask: {},
         onEndCheck: {}
       )
+      .preferredColorScheme(.dark)
     case .captureRecovery:
       CaptureRecoveryOverlay(
         guidance: "Center your face and move somewhere brighter.",
@@ -247,6 +250,7 @@ struct UITestFixtureView: View {
         onRetryCalibration: {},
         onEndCheck: {}
       )
+      .preferredColorScheme(.dark)
     }
   }
 }

@@ -26,7 +26,7 @@ struct DSStatusChip: View {
   private var foreground: Color {
     switch tone {
     case .settled: DSPalette.textSecondary
-    case .attention: DSPalette.accent
+    case .attention: DSPalette.accentInk
     }
   }
 

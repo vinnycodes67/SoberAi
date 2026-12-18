@@ -30,7 +30,7 @@ struct CurfewSetupView: View {
           if let error = coordinator.lastError {
             Text(error)
               .font(DSFont.footnote)
-              .foregroundStyle(DSPalette.accent)
+              .foregroundStyle(DSPalette.accentInk)
               .dsReadingLine()
           }
           statusCard.dsAppear(0)
@@ -67,7 +67,6 @@ struct CurfewSetupView: View {
       CurfewCheckInView()
         .environmentObject(coordinator)
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
   }
 

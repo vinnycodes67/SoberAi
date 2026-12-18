@@ -51,7 +51,7 @@ struct GuardianCenterView: View {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
             .font(DSFont.headline)
-            .foregroundStyle(DSPalette.accent)
+            .foregroundStyle(DSPalette.accentInk)
         }
       }
       .refreshable { await model.refreshGuardian() }
@@ -74,7 +74,6 @@ struct GuardianCenterView: View {
         Text("Both devices will need a new invite to reconnect.")
       }
     }
-    .preferredColorScheme(.dark)
     .tint(DSPalette.accent)
     .sensoryFeedback(.success, trigger: copyFeedbackCount)
     .sensoryFeedback(.success, trigger: model.guardianRelationshipIsActive) { oldValue, newValue in
@@ -91,7 +90,7 @@ struct GuardianCenterView: View {
   private var hero: some View {
     HStack(alignment: .top, spacing: DSSpace.md) {
       VStack(alignment: .leading, spacing: DSSpace.sm) {
-        DSEyebrow(heroEyebrow, tint: heroNeedsAttention ? DSPalette.accent : DSPalette.textMuted)
+        DSEyebrow(heroEyebrow, tint: heroNeedsAttention ? DSPalette.accentInk : DSPalette.textMuted)
 
         Text("Guardian Mode")
           .font(DSFont.hero)
@@ -113,7 +112,7 @@ struct GuardianCenterView: View {
           .fill(heroNeedsAttention ? DSPalette.accentWash : DSPalette.surface)
         Image(systemName: heroSymbol)
           .font(.system(size: 27, weight: .semibold))
-          .foregroundStyle(heroNeedsAttention ? DSPalette.accent : DSPalette.textSecondary)
+          .foregroundStyle(heroNeedsAttention ? DSPalette.accentInk : DSPalette.textSecondary)
           .contentTransition(.symbolEffect(.replace))
           .symbolEffect(
             .pulse,
@@ -503,7 +502,7 @@ struct GuardianCenterView: View {
             Image(systemName: personCheckInIcon(plan))
               .font(.system(size: 20, weight: .semibold))
               .foregroundStyle(
-                plan.state == .pendingPersonConsent ? DSPalette.accent : DSPalette.textSecondary
+                plan.state == .pendingPersonConsent ? DSPalette.accentInk : DSPalette.textSecondary
               )
             Text(personCheckInTitle(plan))
               .font(DSFont.title)
@@ -534,7 +533,7 @@ struct GuardianCenterView: View {
 
               Text("Only tap this while you are physically at the place you call Home.")
                 .font(DSFont.footnote)
-                .foregroundStyle(DSPalette.accent)
+                .foregroundStyle(DSPalette.accentInk)
             }
 
             Button("Accept check-in plan") {
@@ -623,7 +622,7 @@ struct GuardianCenterView: View {
       HStack(alignment: .top, spacing: DSSpace.sm) {
         Image(systemName: "exclamationmark.bubble.fill")
           .font(.system(size: 23, weight: .semibold))
-          .foregroundStyle(DSPalette.accent)
+          .foregroundStyle(DSPalette.accentInk)
           .symbolEffect(
             .pulse,
             options: reduceMotion ? .nonRepeating : .repeating
@@ -677,7 +676,7 @@ struct GuardianCenterView: View {
     HStack(alignment: .top, spacing: DSSpace.sm) {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: 18, weight: .semibold))
-        .foregroundStyle(DSPalette.accent)
+        .foregroundStyle(DSPalette.accentInk)
       VStack(alignment: .leading, spacing: DSSpace.xxs) {
         Text("Guardian needs attention")
           .font(DSFont.headline)
@@ -718,7 +717,7 @@ struct GuardianCenterView: View {
         HStack(alignment: .top, spacing: DSSpace.sm) {
           Image(systemName: "calendar.badge.exclamationmark")
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(DSPalette.accent)
+            .foregroundStyle(DSPalette.accentInk)
 
           VStack(alignment: .leading, spacing: DSSpace.xxs) {
             Text("Guardian connection expires soon")

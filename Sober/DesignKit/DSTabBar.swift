@@ -36,12 +36,14 @@ enum DSTab: String, CaseIterable, Identifiable {
     }
   }
 
+  /// Filled symbols throughout: selection is shown by ink and the pill, not
+  /// by swapping the glyph.
   var icon: String {
     switch self {
-    case .home: "house"
-    case .history: "clock"
-    case .circle: "person.2"
-    case .settings: "gearshape"
+    case .home: "house.fill"
+    case .history: "clock.arrow.circlepath"
+    case .circle: "person.2.fill"
+    case .settings: "slider.horizontal.3"
     }
   }
 
@@ -74,24 +76,22 @@ struct DSTabBar: View {
   @Binding var selection: DSTab
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Namespace private var pill
 
   var body: some View {
     bar
       .padding(.horizontal, DSSpace.lg)
+      .sensoryFeedback(.selection, trigger: selection)
   }
 
   private var bar: some View {
     HStack(spacing: DSSpace.xxs) {
       ForEach(DSTab.available) { item($0) }
     }
-    .padding(5)
+    .padding(6)
     .background { surface }
-    .overlay {
-      Capsule()
-        .strokeBorder(DSPalette.separator, lineWidth: 0.5)
-    }
   }
 
   private func item(_ tab: DSTab) -> some View {
@@ -100,12 +100,13 @@ struct DSTabBar: View {
       if reduceMotion {
         selection = tab
       } else {
-        withAnimation(.spring(duration: 0.34, bounce: 0.14)) { selection = tab }
+        withAnimation(DSMotion.glide) { selection = tab }
       }
     } label: {
       VStack(spacing: 3) {
-        Image(systemName: selected ? "\(tab.icon).fill" : tab.icon)
-          .font(.system(size: 17, weight: .regular))
+        Image(systemName: tab.icon)
+          .font(.system(size: 19, weight: .semibold))
+          .frame(height: 22)
           .accessibilityHidden(true)
         // Labels are dropped at accessibility sizes. Three scaled words cannot
         // share one bar: they wrapped mid-word, overlapped the selection pill,
@@ -115,11 +116,12 @@ struct DSTabBar: View {
           Text(tab.title).font(DSFont.caption)
         }
       }
-      .foregroundStyle(selected ? DSPalette.onAccent : DSPalette.textSecondary)
+      // The one grey in the app: a tab you are not on.
+      .foregroundStyle(selected ? DSPalette.textPrimary : DSPalette.idle)
       .frame(maxWidth: .infinity)
       // minHeight, not height: the label scales with Dynamic Type and a fixed
       // box clips it at accessibility sizes.
-      .frame(minHeight: 48)
+      .frame(minHeight: 52)
       .background { selectionPill(selected) }
       .contentShape(Capsule())
     }
@@ -132,29 +134,32 @@ struct DSTabBar: View {
     .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
   }
 
+  /// A soft ink pill that glides between tabs. Never tinted: orange here
+  /// would put the attention colour on the one control that is always on
+  /// screen.
   @ViewBuilder
   private func selectionPill(_ selected: Bool) -> some View {
-    // A solid fill, never a tinted glass. The bar is the glass; giving the pill
-    // its own tinted material stacked it on top of an accent fill and bloomed
-    // into an orange halo that swallowed the adjacent labels.
     if selected {
       Capsule()
-        .fill(DSPalette.accent)
+        .fill(DSPalette.tabSelection)
         .matchedGeometryEffect(id: "dsTabSelection", in: pill)
     }
   }
 
-  /// Matte, not glass.
+  /// Glass, kept readable.
   ///
-  /// The bar was the system's one deliberate exception to "no materials". In
-  /// practice it sampled whatever scrolled behind it — an orange primary button,
-  /// hero type — and smeared it across the bar until the labels were unreadable.
-  /// A material that inverts legibility depending on the content underneath is
-  /// the wrong choice for the one control that is always on screen.
-  ///
-  /// An opaque raised surface with a hairline rim reads the same over every
-  /// screen, which is what a persistent control needs.
+  /// A bare material sampled whatever scrolled behind it and smeared it across
+  /// the bar until the labels were unreadable. So the material sits under a
+  /// 70% tint of the card colour: enough shows through to read as glass, never
+  /// enough to change the labels' contrast. Reduce Transparency makes it the
+  /// plain card colour.
   private var surface: some View {
-    Capsule().fill(DSPalette.surfaceRaised)
+    Capsule()
+      .fill(reduceTransparency ? AnyShapeStyle(DSPalette.surface) : AnyShapeStyle(.ultraThinMaterial))
+      .overlay {
+        if !reduceTransparency { Capsule().fill(DSPalette.glass) }
+      }
+      .overlay { Capsule().strokeBorder(DSPalette.separator, lineWidth: 0.5) }
+      .shadow(color: .black.opacity(0.18), radius: 15, y: 12)
   }
 }

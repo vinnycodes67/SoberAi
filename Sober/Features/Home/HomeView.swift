@@ -69,14 +69,12 @@ struct HomeView: View {
         #endif
       }
     )
-    .preferredColorScheme(.dark)
     .fullScreenCover(item: $launch) { configuration in
       ScreeningFlowView(configuration: configuration)
         .environmentObject(model)
     }
     .sheet(isPresented: $showingPlan) {
       SafetyPlanView(plan: $model.safetyPlan)
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingHowResultsWork) {
       HowResultsWorkView()
@@ -84,7 +82,6 @@ struct HomeView: View {
     .sheet(isPresented: $showingAbout) {
       AboutSoberView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
   }
 
@@ -94,17 +91,14 @@ struct HomeView: View {
     .sheet(isPresented: $showingGuardian) {
       GuardianCenterView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     .fullScreenCover(isPresented: $showingCircleMap) {
       CircleMapView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingResearch) {
       ResearchModeView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     .task(id: model.guardianSession?.relationshipID) {
       if model.guardianSession != nil { await model.refreshGuardian() }
@@ -171,7 +165,6 @@ struct AboutSoberView: View {
       }
       .sheet(isPresented: $showingHowResultsWork) {
         HowResultsWorkView()
-          .preferredColorScheme(.dark)
       }
       .alert(resetTitle, isPresented: $showingReset) {
         Button("Cancel", role: .cancel) {}

@@ -38,31 +38,25 @@ struct SettingsView: View {
     .background(DSPalette.background.ignoresSafeArea())
     .sheet(isPresented: $showingPlan) {
       SafetyPlanView(plan: $model.safetyPlan)
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingAbout) {
       AboutSoberView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingPrivacy) {
       PrivacyCenterView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingPrivacyPolicy) {
       PrivacyPolicyView()
-        .preferredColorScheme(.dark)
     }
     .sheet(isPresented: $showingHowResultsWork) {
       HowResultsWorkView()
-        .preferredColorScheme(.dark)
     }
     #if INTERNAL_BUILD
     .sheet(isPresented: $showingCurfew) {
       CurfewSetupView()
         .environmentObject(model)
-        .preferredColorScheme(.dark)
     }
     #endif
     .alert("Delete everything on this iPhone?", isPresented: $showingReset) {
@@ -584,7 +578,7 @@ struct PrivacyPolicyView: View {
                   Spacer(minLength: DSSpace.sm)
                   Image(systemName: "arrow.up.right")
                     .font(DSFont.subheadlineStrong)
-                    .foregroundStyle(DSPalette.accent)
+                    .foregroundStyle(DSPalette.accentInk)
                     .accessibilityHidden(true)
                 }
               }

@@ -218,6 +218,7 @@ struct ScreeningFlowView: View {
               ) {
                 dismiss()
               }
+              .environment(\.colorScheme, systemColorScheme)
             }
           case .baselineComplete:
             BaselineCompleteView(
@@ -268,6 +269,10 @@ struct ScreeningFlowView: View {
         .zIndex(2)
       }
     }
+    // The whole flow is locked to the dark scheme. Screen brightness moves
+    // the eye measurements, so the tasks must look the same in light mode as
+    // they did when every stored baseline was recorded. The result is the one
+    // step that follows the system setting; see `systemColorScheme`.
     .preferredColorScheme(.dark)
     // A timed task measured across a backgrounding records the interruption as
     // the person's reaction. Catch it at the moment focus is lost rather than on
@@ -310,6 +315,16 @@ struct ScreeningFlowView: View {
     } message: {
       Text("Progress from this check won’t be saved.")
     }
+  }
+
+  /// Light or dark as the person has their iPhone set, read from the screen
+  /// because this flow's own environment is locked dark. Only the result uses
+  /// it: its header covers the status bar, which the lock keeps white.
+  private var systemColorScheme: ColorScheme {
+    let screen = UIApplication.shared.connectedScenes
+      .compactMap { ($0 as? UIWindowScene)?.screen }
+      .first
+    return screen?.traitCollection.userInterfaceStyle == .light ? .light : .dark
   }
 
   private var canExit: Bool {

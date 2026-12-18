@@ -38,7 +38,6 @@ struct DSGallery: View {
 
       DSTabBar(selection: $tab).padding(.bottom, DSSpace.xs)
     }
-    .preferredColorScheme(.dark)
   }
 
   private var heroCard: some View {
@@ -141,7 +140,7 @@ struct DSGallery: View {
         DSRow("Safety Circle", detail: "Uber and Jordan") {}
         DSSeparator()
         DSRow("Guardian Mode", detail: "Paired as a parent") {
-          DSBadge(text: "On", tint: DSPalette.accent)
+          DSBadge(text: "On", tint: DSPalette.accentInk)
         } action: {}
         DSSeparator()
         DSValueRow(label: "Reaction", value: "382 to 441 ms")
