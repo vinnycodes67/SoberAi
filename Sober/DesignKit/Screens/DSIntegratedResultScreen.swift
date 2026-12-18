@@ -11,6 +11,8 @@ struct DSIntegratedResultScreen: View {
   let safetyPlan: SafetyPlan
   let isSample: Bool
   let guardianAlertState: GuardianAlertPresentationState
+  /// What the Guardian said they are doing, once they have replied.
+  var guardianResponse: GuardianHelpResponse? = nil
   let onRetryGuardianAlert: () -> Void
   let onDone: () -> Void
 
@@ -232,7 +234,8 @@ struct DSIntegratedResultScreen: View {
     case .requestingHelp:
       "A minimal in-app help request is active. Camera data, measurements, and scores stay on this iPhone."
     case .guardianConfirmed:
-      "A signed response confirms your Guardian is helping. Camera data, measurements, and scores were not shared."
+      (guardianResponse.map { "\($0.personText) " } ?? "")
+        + "A signed response confirms your Guardian is helping. Camera data, measurements, and scores were not shared."
     case .actNow:
       "Automatic delivery could not be confirmed. Call or message someone now and arrange a ride without driving."
     case .notConfigured:

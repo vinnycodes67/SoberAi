@@ -141,6 +141,13 @@ all return `404 notFound` after the request shape is validated.
 The acknowledgment body includes `action: helping`, while the path includes the exact event ID; both
 are therefore signed. A bearer token cannot create an acknowledgment.
 
+The body may also carry one optional `response`: `pickingUp`, `sendingRide` or `callMe`. It is a
+fixed choice, never free text, and any other field or value returns `404 notFound`. A reply can be
+added or changed after the first acknowledgment; sending the plain body again never clears it. The
+alert view returns it as `guardian.response` (`null` until one is chosen). No location, result or
+ride detail travels with a reply: ride and directions links are built on the Guardian's phone from
+the Circle location the person separately chose to share.
+
 ## Consent versions
 
 | Consent ID | Accepted by | Purpose |
@@ -167,6 +174,11 @@ The founder Worker implements three relationship-scoped, signed mutations:
   capability, a UUID `Idempotency-Key`, `cadence: daily`, `localTime: HH:mm`, an IANA time-zone ID,
   `condition: always | awayFromHome`, a 0–120 minute grace period, and
   `guardian-check-in-proposer-v1`. It returns `pendingPersonConsent`; it cannot activate the plan.
+  An optional `windowMinutes` (integer, 0–360; absent means 0) makes the check-in fall at a
+  different minute each day between `localTime` and `localTime + windowMinutes`. The relay stores
+  only the window. Each app derives the day's minute from the proposal ID and the occurrence ID
+  (`GuardianCheckInDueEvaluator.windowOffsetMinutes`), because there is no push delivery yet and
+  the person's phone must queue its own reminder. Occurrence IDs are unchanged.
 - `PUT /v1/guardian-relationships/{relationshipId}/check-in-plan/decision` requires the screened
   person's capability, the current plan version, `accept | decline`, and
   `guardian-check-in-participant-v1`. Declining an active plan withdraws consent immediately.
@@ -669,7 +681,8 @@ route code, and generic help text. Relationship context is fetched after signatu
 - `PUT .../alerts/{eventId}/opened` requires the guardian signature. It records telemetry only and
   does not cancel fallback.
 - `PUT .../alerts/{eventId}/acknowledgment` requires the guardian signature and body
-  `{ "action": "helping" }`. The signed path and body bind the action to the event.
+  `{ "action": "helping" }`, optionally with `"response": "pickingUp" | "sendingRide" | "callMe"`.
+  The signed path and body bind the action to the event.
 
 Exact acknowledgment replays return the existing state. Wrong role, revoked relationship, expired
 event, alias mismatch, or invalid signature returns generic `404 notFound`. Only the backend's

@@ -993,6 +993,97 @@ test("only the person can record completion and no result is stored", async () =
   assert.deepEqual(Object.keys(plan.lastCompletion).sort(), ["completedAt", "occurrenceId"]);
 });
 
+test("a random-window proposal stores only the window, never a time of day", async () => {
+  const { env, created, redeemed } = await activeRelationship();
+  const path = `/v1/guardian-relationships/${created.body.relationshipId}/check-in-plan/proposal`;
+  const propose = async (overrides) => {
+    const proposalId = crypto.randomUUID();
+    return handleGuardianRequest(await signedRequest({
+      path, method: "PUT",
+      body: {
+        proposalId, cadence: "daily", localTime: "22:00", timeZoneIdentifier: "America/Chicago",
+        condition: "always", graceMinutes: 15,
+        proposalConsentVersion: "guardian-check-in-proposer-v1", ...overrides,
+      },
+      relationshipId: created.body.relationshipId,
+      capabilityId: redeemed.body.relationship.guardianCapabilityId,
+      privateKey: redeemed.guardianKey.privateKey, idempotencyKey: proposalId,
+    }), env);
+  };
+
+  const windowed = await propose({ windowMinutes: 180 });
+  assert.equal(windowed.status, 202);
+  const plan = (await windowed.json()).checkInPlan;
+  assert.equal(plan.windowMinutes, 180);
+  assert.equal(plan.localTime, "22:00");
+  assert.equal(plan.state, "pendingPersonConsent");
+
+  // An older app sends no window: it is a fixed-time plan.
+  const fixed = await propose({});
+  assert.equal(fixed.status, 202);
+  assert.equal((await fixed.json()).checkInPlan.windowMinutes, 0);
+
+  for (const windowMinutes of [-1, 361, 30.5, "60", null]) {
+    assert.equal((await propose({ windowMinutes })).status, 422, String(windowMinutes));
+  }
+});
+
+test("a guardian reply is one fixed choice and reaches the person", async () => {
+  const { env, created, redeemed } = await activeRelationship();
+  const eventId = crypto.randomUUID();
+  const alertPath = `/v1/guardian-relationships/${created.body.relationshipId}/alerts/${eventId}`;
+  await handleGuardianRequest(await signedRequest({
+    path: alertPath, method: "PUT",
+    body: {
+      occurredAt: new Date().toISOString(), result: "SIGNALS_DETECTED",
+      source: "liveCheck", messageTemplateVersion: "guardian-help-v1",
+    },
+    relationshipId: created.body.relationshipId,
+    capabilityId: created.body.personCapabilityId,
+    privateKey: created.personKey.privateKey, idempotencyKey: eventId,
+  }), env);
+  const acknowledge = async (body) => handleGuardianRequest(await signedRequest({
+    path: `${alertPath}/acknowledgment`, method: "PUT", body,
+    relationshipId: created.body.relationshipId,
+    capabilityId: redeemed.body.relationship.guardianCapabilityId,
+    privateKey: redeemed.guardianKey.privateKey, idempotencyKey: eventId,
+  }), env);
+
+  for (const body of [
+    { action: "helping", response: "onMyWayWithSnacks" },
+    { action: "helping", response: "sendingRide", note: "5 minutes" },
+    { action: "helping", response: "sendingRide", latitude: 41.8 },
+    { response: "sendingRide" },
+  ]) {
+    assert.equal((await acknowledge(body)).status, 404, JSON.stringify(body));
+  }
+
+  const plain = (await (await acknowledge({ action: "helping" })).json()).alert;
+  assert.equal(plain.personActionState, "guardianConfirmed");
+  assert.equal(plain.guardian.response, null);
+
+  const ride = (await (await acknowledge({ action: "helping", response: "sendingRide" })).json()).alert;
+  assert.equal(ride.guardian.response, "sendingRide");
+  assert.equal(ride.guardian.acknowledgedAt, plain.guardian.acknowledgedAt);
+  assert.equal(ride.version, plain.version + 1);
+
+  // A changed mind replaces the reply; a plain acknowledgment never clears it.
+  const pickup = (await (await acknowledge({ action: "helping", response: "pickingUp" })).json()).alert;
+  assert.equal(pickup.guardian.response, "pickingUp");
+  const again = (await (await acknowledge({ action: "helping" })).json()).alert;
+  assert.equal(again.guardian.response, "pickingUp");
+  assert.equal(again.version, pickup.version);
+
+  const personPoll = await handleGuardianRequest(await signedRequest({
+    path: alertPath, relationshipId: created.body.relationshipId,
+    capabilityId: created.body.personCapabilityId,
+    privateKey: created.personKey.privateKey,
+  }), env);
+  const seen = (await personPoll.json()).alert;
+  assert.equal(seen.guardian.response, "pickingUp");
+  assert.equal(JSON.stringify(seen).includes("latitude"), false);
+});
+
 test("invalid timezone and location-bearing proposal fields are rejected", async () => {
   const { env, created, redeemed } = await activeRelationship();
   const proposalId = crypto.randomUUID();

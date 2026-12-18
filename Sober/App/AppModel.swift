@@ -108,6 +108,7 @@ final class AppModel: ObservableObject {
   private let baselineEngine = BaselineProfileEngine()
   private var guardianLocationPublishIsInFlight = false
   private var lastGuardianLocationPublishedAt: Date?
+  private var lastGuardianWindowReminderKey: String?
   private var privacyInactiveSince: TimeInterval?
 
   init(
@@ -478,6 +479,7 @@ final class AppModel: ObservableObject {
       guardianLocationSharing = envelope.locationSharing
       syncGuardianLiveLocationService(for: session)
       refreshGuardianCheckInEvaluation()
+      await topUpGuardianWindowReminders(for: session)
       await retryPendingGuardianCheckInCompletion()
       if let alert = envelope.activeAlert {
         applyGuardianAlert(alert)
@@ -676,7 +678,10 @@ final class AppModel: ObservableObject {
     }
   }
 
-  func acknowledgeGuardianAlert() async {
+  /// Confirms the Guardian is helping. With `response` it also tells the
+  /// person what the Guardian is doing; that can be sent, or changed, after
+  /// the first confirmation.
+  func acknowledgeGuardianAlert(response: GuardianHelpResponse? = nil) async {
     guard let session = guardianSession,
       session.role == .guardian,
       let eventID = guardianActiveAlert?.canonicalEventId
@@ -684,7 +689,8 @@ final class AppModel: ObservableObject {
     guardianIsWorking = true
     defer { guardianIsWorking = false }
     do {
-      let envelope = try await guardianAPI.acknowledge(session: session, eventID: eventID)
+      let envelope = try await guardianAPI.acknowledge(
+        session: session, eventID: eventID, response: response)
       guardianActiveAlert = envelope.alert
       applyGuardianAlert(envelope.alert)
       guardianError = nil
@@ -702,7 +708,8 @@ final class AppModel: ObservableObject {
   func proposeGuardianCheckIn(
     at time: Date,
     condition: GuardianCheckInCondition,
-    graceMinutes: Int = 15
+    graceMinutes: Int = 15,
+    windowMinutes: Int = 0
   ) async {
     guard let session = guardianSession, session.role == .guardian,
       guardianRelationshipIsActive
@@ -718,7 +725,8 @@ final class AppModel: ObservableObject {
         localTime: localTime,
         timeZoneIdentifier: TimeZone.current.identifier,
         condition: condition,
-        graceMinutes: graceMinutes
+        graceMinutes: graceMinutes,
+        windowMinutes: windowMinutes
       )
       guardianCheckInPlan = envelope.checkInPlan
       refreshGuardianCheckInEvaluation()
@@ -808,6 +816,21 @@ final class AppModel: ObservableObject {
       )
     } catch {
       guardianError = error.localizedDescription
+    }
+  }
+
+  /// A random plan's reminders are queued a fortnight at a time, because each
+  /// day's minute differs. This refills the queue once per day the app is
+  /// opened; a fixed plan repeats on its own and needs nothing here.
+  private func topUpGuardianWindowReminders(for session: GuardianSession, now: Date = Date()) async {
+    guard session.role == .person, let plan = guardianCheckInPlan,
+      plan.state == .active, plan.isRandomWindow
+    else { return }
+    let day = Calendar.current.startOfDay(for: now).timeIntervalSince1970
+    let key = "\(plan.proposalId)-\(plan.version)-\(Int(day))"
+    guard key != lastGuardianWindowReminderKey else { return }
+    if (try? await guardianCheckInScheduler.schedule(plan: plan)) != nil {
+      lastGuardianWindowReminderKey = key
     }
   }
 

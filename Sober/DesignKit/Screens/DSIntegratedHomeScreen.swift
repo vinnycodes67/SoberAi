@@ -435,7 +435,9 @@ struct DSIntegratedHomeScreen: View {
   private var checkInTitle: String {
     switch model.guardianCheckInEvaluation {
     case let .upcoming(occurrence):
-      "Scheduled for \(occurrence.dueAt.formatted(date: .omitted, time: .shortened))"
+      // A random plan never shows its minute for the day ahead of time.
+      model.guardianCheckInPlan?.windowDescription.map { "Random check-in, \($0)" }
+        ?? "Scheduled for \(occurrence.dueAt.formatted(date: .omitted, time: .shortened))"
     case let .due(occurrence):
       Date() > occurrence.graceEndsAt ? "Scheduled check-in overdue" : "Scheduled check-in ready"
     case .needsHome: "Home location needed"

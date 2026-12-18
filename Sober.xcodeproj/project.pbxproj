@@ -45,6 +45,7 @@
 		2CD0EA9CBDC040C9955604C7 /* CurfewShieldPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C0EBE63087DAF33781E79A /* CurfewShieldPalette.swift */; };
 		2D07B8D0B6262C3C51AC56B9 /* BaselineProfileEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFCA8616F52D00B34DC76C73 /* BaselineProfileEngine.swift */; };
 		2D7F62FEE6DEF63C8A2311E6 /* CurfewSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD210ADE2BCFF17B6B3F7A1 /* CurfewSharedStore.swift */; };
+		309E4D81754669C6058D059B /* GuardianRideLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2453243986B0CE11FBA8124 /* GuardianRideLinks.swift */; };
 		312565781DA1FBF2E8A2B930 /* StimulusPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4140C2A150B816F736F4404 /* StimulusPalette.swift */; };
 		31463DBCB8555A12DF3AA4C6 /* PupilSegmentation.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = FA1285417D984728C5CA0F62 /* PupilSegmentation.mlpackage */; };
 		325B0BF0F596A5E13070D562 /* CurfewNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB5A29F335D26E6E7743EBF /* CurfewNotifications.swift */; };
@@ -64,9 +65,11 @@
 		3A9A132BD01BD7CE651159AB /* CircleMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CCE2721A98BF446D4AA3A2 /* CircleMapView.swift */; };
 		3C5851BF6A72CB283C9E70DE /* OcularDetailedMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D51E5C81951D30F65BF20DB /* OcularDetailedMetrics.swift */; };
 		3C9BBD5FB58748FA8EC1C3AE /* CurfewCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7999B36252FF36F412C6AA7A /* CurfewCopy.swift */; };
+		3D70CA9CC3C1E8964A5BA40C /* GuardianHelpActionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E4B12E691D008BC58DEA9B /* GuardianHelpActionsView.swift */; };
 		3E17DC666D3BCE6B93E971AB /* CurfewShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0452A4FC811F4BF82B7646 /* CurfewShieldConfigurationExtension.swift */; };
 		3E62B03B8D4C99BB33987CCC /* CurfewDeviceContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9731A6D24C194BF6F28FB423 /* CurfewDeviceContract.swift */; };
 		3EA25F4F063F9D6ED20EF794 /* GuardianModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D117214C47BD9D0F74EB077 /* GuardianModels.swift */; };
+		3EF1F13847DEEF6FAE96E2A1 /* GuardianHelpActionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16E4B12E691D008BC58DEA9B /* GuardianHelpActionsView.swift */; };
 		3F106A6C595930023A26361C /* FaceTrackingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51139029ED00CA564F1EB69 /* FaceTrackingService.swift */; };
 		3F6DC813101ECF9A30552ABC /* OcularTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DF5020E9E4FFA03E0A97B35 /* OcularTaskView.swift */; };
 		3FCEA4BDF29B948140B5BB46 /* ResearchModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 804D0A298DBB719A4493299F /* ResearchModels.swift */; };
@@ -210,6 +213,7 @@
 		B77BB0335635E2F5AB2E60B6 /* CurfewDeviceContract.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9731A6D24C194BF6F28FB423 /* CurfewDeviceContract.swift */; };
 		B78325E9AD2709B514F93ABB /* SoberUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4774E23D01BA58560B461B2E /* SoberUITests.swift */; };
 		BA2D6AA7EAC9A727C25088F2 /* HeadPositionGuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C1738624B9469B13DC2D515 /* HeadPositionGuideTests.swift */; };
+		BD30AA8051724A35632CEB43 /* GuardianHelpResponseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60801351C55C375A1C47FCA /* GuardianHelpResponseTests.swift */; };
 		BE59B7CE823B8C7530BE5D41 /* TabBarClearanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B5A16CF50568F8D102B7380 /* TabBarClearanceUITests.swift */; };
 		BE6A415DAF213AB35C1B663E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA8BCEEE16E4133908B99020 /* Assets.xcassets */; };
 		BFE566F52B3631C09451167F /* CurfewSlotPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB98E819782059342B21E177 /* CurfewSlotPlan.swift */; };
@@ -276,6 +280,7 @@
 		F47F42240CD0D3CF947DCA4A /* CheckHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CEE37C8964AF05459CDA9F /* CheckHistoryStore.swift */; };
 		F484B3BF63DC3E3462E2D447 /* DSIntegratedHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45F75C0251A2017B9471DC9 /* DSIntegratedHomeScreen.swift */; };
 		F711B90B52AC65B1474A2205 /* GuardianCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF48AFF2B048115E6939DAEC /* GuardianCenterView.swift */; };
+		F7239A8564355A7F171FF9D1 /* GuardianRideLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2453243986B0CE11FBA8124 /* GuardianRideLinks.swift */; };
 		F8444455D17AB8F8D133B0A4 /* CurfewNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB5A29F335D26E6E7743EBF /* CurfewNotifications.swift */; };
 		F97EB6201A4427AAD0CA8F3C /* Satoshi-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 93A7EBEB5D05FF9B5F5E4736 /* Satoshi-LICENSE.txt */; };
 		FABC36E95F69798E797ADD9A /* OcularAndTaskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C93C19D2DFBA53C1B97033 /* OcularAndTaskTests.swift */; };
@@ -370,6 +375,7 @@
 		13D80CAAAC591D7A0CE79C8C /* OcularDetailedMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularDetailedMetricsTests.swift; sourceTree = "<group>"; };
 		1557DFCB0CAF8442F7F1A688 /* ScreeningModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreeningModels.swift; sourceTree = "<group>"; };
 		163B5DA258E5BFD05E401DB4 /* CurfewRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewRuntime.swift; sourceTree = "<group>"; };
+		16E4B12E691D008BC58DEA9B /* GuardianHelpActionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardianHelpActionsView.swift; sourceTree = "<group>"; };
 		172BFDAC3F2ED9099EFA4180 /* ScreeningEnginePropertyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreeningEnginePropertyTests.swift; sourceTree = "<group>"; };
 		17B6D64EA098C383353DDB7E /* CurfewCountdownCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewCountdownCopy.swift; sourceTree = "<group>"; };
 		17C93C19D2DFBA53C1B97033 /* OcularAndTaskTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OcularAndTaskTests.swift; sourceTree = "<group>"; };
@@ -453,6 +459,7 @@
 		9AAFBDF79CB6F9DA3C34EFB5 /* CurfewLiveActivity.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CurfewLiveActivity.entitlements; sourceTree = "<group>"; };
 		9FBA4C3F3848B8B54E9027BC /* FaceGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceGeometryTests.swift; sourceTree = "<group>"; };
 		A20F48F19933BD649B2BB3A9 /* ScreeningFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreeningFlowView.swift; sourceTree = "<group>"; };
+		A2453243986B0CE11FBA8124 /* GuardianRideLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardianRideLinks.swift; sourceTree = "<group>"; };
 		A283843C5F8155F2ABF81000 /* SoberTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SoberTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A4D9023B2E740DE1CDD82B27 /* CurfewBackgroundLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewBackgroundLaunch.swift; sourceTree = "<group>"; };
 		A51139029ED00CA564F1EB69 /* FaceTrackingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceTrackingService.swift; sourceTree = "<group>"; };
@@ -502,6 +509,7 @@
 		F3B672229219BA823966CB5A /* CurfewActivityScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurfewActivityScheduler.swift; sourceTree = "<group>"; };
 		F45F75C0251A2017B9471DC9 /* DSIntegratedHomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSIntegratedHomeScreen.swift; sourceTree = "<group>"; };
 		F5CE17DDAF1811BF0F4C6C18 /* PersistenceFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceFoundationTests.swift; sourceTree = "<group>"; };
+		F60801351C55C375A1C47FCA /* GuardianHelpResponseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardianHelpResponseTests.swift; sourceTree = "<group>"; };
 		F69FF16FB9F7B0082399E074 /* SoberComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoberComponents.swift; sourceTree = "<group>"; };
 		F8AD4404A3DED86CA6C5D4FB /* ResultAgreementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultAgreementTests.swift; sourceTree = "<group>"; };
 		F8AF2DEAAA3D84F733B67DC9 /* PupilCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PupilCaptureService.swift; sourceTree = "<group>"; };
@@ -541,6 +549,7 @@
 				8BAE19D755330A3E02BEB58C /* CurfewEvaluatorTests.swift */,
 				9FBA4C3F3848B8B54E9027BC /* FaceGeometryTests.swift */,
 				0EE96CE49DB99AC3ADFD6934 /* GuardianContactTests.swift */,
+				F60801351C55C375A1C47FCA /* GuardianHelpResponseTests.swift */,
 				08C8CC181D5834CDC8CC2408 /* GuardianModeTests.swift */,
 				544AD36DCFCBD71129E85705 /* HeadPositionGuidePropertyTests.swift */,
 				1C1738624B9469B13DC2D515 /* HeadPositionGuideTests.swift */,
@@ -716,7 +725,9 @@
 			children = (
 				12CCE2721A98BF446D4AA3A2 /* CircleMapView.swift */,
 				EF48AFF2B048115E6939DAEC /* GuardianCenterView.swift */,
+				16E4B12E691D008BC58DEA9B /* GuardianHelpActionsView.swift */,
 				2D117214C47BD9D0F74EB077 /* GuardianModels.swift */,
+				A2453243986B0CE11FBA8124 /* GuardianRideLinks.swift */,
 			);
 			path = Guardian;
 			sourceTree = "<group>";
@@ -1289,8 +1300,10 @@
 				8D5D2DD0C143CD57ED8F346E /* GuardianAPIClient.swift in Sources */,
 				F711B90B52AC65B1474A2205 /* GuardianCenterView.swift in Sources */,
 				240740F7B4158F40241A1623 /* GuardianCheckInServices.swift in Sources */,
+				3D70CA9CC3C1E8964A5BA40C /* GuardianHelpActionsView.swift in Sources */,
 				239948BB6751F7C427A1D917 /* GuardianLiveLocationService.swift in Sources */,
 				3EA25F4F063F9D6ED20EF794 /* GuardianModels.swift in Sources */,
+				309E4D81754669C6058D059B /* GuardianRideLinks.swift in Sources */,
 				A4657F61EB270A966DB12398 /* GuardianSessionStore.swift in Sources */,
 				A2A776180FF2E7F8F9691FCB /* HeadPositionGuide.swift in Sources */,
 				C94BC7151A83E0FAF8F66165 /* HistoryView.swift in Sources */,
@@ -1421,6 +1434,7 @@
 				5AE4A5DF9A63217B6A922096 /* CurfewEvaluatorTests.swift in Sources */,
 				9B72D261A26C9C385232875B /* FaceGeometryTests.swift in Sources */,
 				DFF1EF7048B1FD220C305EA8 /* GuardianContactTests.swift in Sources */,
+				BD30AA8051724A35632CEB43 /* GuardianHelpResponseTests.swift in Sources */,
 				9DBE5A8CA3BCA27B3DEB32F7 /* GuardianModeTests.swift in Sources */,
 				676839B02DFFECFA6448D5DB /* HeadPositionGuidePropertyTests.swift in Sources */,
 				BA2D6AA7EAC9A727C25088F2 /* HeadPositionGuideTests.swift in Sources */,
@@ -1488,8 +1502,10 @@
 				6EE8A46000953B556D8BFE8F /* GuardianAPIClient.swift in Sources */,
 				7927D50C9628B61ED2BCC976 /* GuardianCenterView.swift in Sources */,
 				A80B3F23583ADB494E615179 /* GuardianCheckInServices.swift in Sources */,
+				3EF1F13847DEEF6FAE96E2A1 /* GuardianHelpActionsView.swift in Sources */,
 				D5F0A9F59D2DEA6E1171097A /* GuardianLiveLocationService.swift in Sources */,
 				4A4A228F87CD8ADA69E9632E /* GuardianModels.swift in Sources */,
+				F7239A8564355A7F171FF9D1 /* GuardianRideLinks.swift in Sources */,
 				40574DCC9B2EFDA9FB9D5434 /* GuardianSessionStore.swift in Sources */,
 				05E27F555592BDAD603E13DE /* HeadPositionGuide.swift in Sources */,
 				6AA8A94B439AB5273C1D0097 /* HistoryView.swift in Sources */,

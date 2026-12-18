@@ -179,6 +179,15 @@ protocol GuardianCheckInScheduling: Sendable {
 
 actor SystemGuardianCheckInScheduler: GuardianCheckInScheduling {
   private let identifier = "sober.guardian.daily-check-in"
+  /// A random plan has a different minute each day, so it cannot use one
+  /// repeating reminder. This many days are queued ahead; opening Sober
+  /// refills the queue (`AppModel.topUpGuardianWindowReminders`). Someone who
+  /// does not open Sober for longer than this stops getting reminders.
+  static let windowReminderDays = 14
+
+  private var windowIdentifiers: [String] {
+    (0..<Self.windowReminderDays).map { "\(identifier).window-\($0)" }
+  }
 
   func schedule(plan: GuardianCheckInPlanSnapshot) async throws -> Bool {
     let center = UNUserNotificationCenter.current()
@@ -196,12 +205,6 @@ actor SystemGuardianCheckInScheduler: GuardianCheckInScheduling {
     }
     guard authorized, let time = plan.timeComponents else { return false }
 
-    var components = DateComponents()
-    components.calendar = Calendar(identifier: .gregorian)
-    components.timeZone = plan.timeZone
-    components.hour = time.hour
-    components.minute = time.minute
-
     let content = UNMutableNotificationContent()
     content.title = "Sober check-in"
     content.body = plan.condition == .awayFromHome
@@ -210,7 +213,32 @@ actor SystemGuardianCheckInScheduler: GuardianCheckInScheduling {
     content.sound = .default
     content.userInfo = ["route": "guardian-check-in"]
 
-    center.removePendingNotificationRequests(withIdentifiers: [identifier])
+    center.removePendingNotificationRequests(withIdentifiers: [identifier] + windowIdentifiers)
+
+    if plan.isRandomWindow {
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = plan.timeZone ?? .current
+      let occurrences = GuardianCheckInDueEvaluator.upcomingOccurrences(
+        plan: plan, from: Date(), count: Self.windowReminderDays)
+      for (occurrence, id) in zip(occurrences, windowIdentifiers) {
+        var due = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: occurrence.dueAt)
+        due.calendar = calendar
+        due.timeZone = calendar.timeZone
+        try await center.add(UNNotificationRequest(
+          identifier: id,
+          content: content,
+          trigger: UNCalendarNotificationTrigger(dateMatching: due, repeats: false)
+        ))
+      }
+      return !occurrences.isEmpty
+    }
+
+    var components = DateComponents()
+    components.calendar = Calendar(identifier: .gregorian)
+    components.timeZone = plan.timeZone
+    components.hour = time.hour
+    components.minute = time.minute
+
     try await center.add(UNNotificationRequest(
       identifier: identifier,
       content: content,
@@ -220,6 +248,7 @@ actor SystemGuardianCheckInScheduler: GuardianCheckInScheduling {
   }
 
   func cancel() async {
-    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+    UNUserNotificationCenter.current()
+      .removePendingNotificationRequests(withIdentifiers: [identifier] + windowIdentifiers)
   }
 }

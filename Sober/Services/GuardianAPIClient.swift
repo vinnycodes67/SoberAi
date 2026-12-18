@@ -139,12 +139,15 @@ struct GuardianAPIClient: Sendable {
     }
   }
 
-  func acknowledge(session: GuardianSession, eventID: String) async throws -> GuardianAlertEnvelope {
+  /// `response` is an optional fixed reply; nil sends the plain "I'm helping".
+  func acknowledge(
+    session: GuardianSession, eventID: String, response: GuardianHelpResponse? = nil
+  ) async throws -> GuardianAlertEnvelope {
     try await sendSigned(
       session: session,
       method: "PUT",
       path: "/v1/guardian-relationships/\(session.relationshipID)/alerts/\(eventID)/acknowledgment",
-      body: AcknowledgmentRequest(action: "helping"),
+      body: AcknowledgmentRequest(action: "helping", response: response == .unknown ? nil : response),
       idempotencyKey: eventID
     )
   }
@@ -154,7 +157,8 @@ struct GuardianAPIClient: Sendable {
     localTime: String,
     timeZoneIdentifier: String,
     condition: GuardianCheckInCondition,
-    graceMinutes: Int
+    graceMinutes: Int,
+    windowMinutes: Int = 0
   ) async throws -> GuardianCheckInPlanEnvelope {
     let proposalID = UUID().uuidString.lowercased()
     return try await sendSigned(
@@ -168,6 +172,9 @@ struct GuardianAPIClient: Sendable {
         timeZoneIdentifier: timeZoneIdentifier,
         condition: condition,
         graceMinutes: graceMinutes,
+        // Left out for a fixed time, so a relay that predates windows still
+        // accepts the proposal.
+        windowMinutes: windowMinutes > 0 ? windowMinutes : nil,
         proposalConsentVersion: "guardian-check-in-proposer-v1"
       ),
       idempotencyKey: proposalID
@@ -399,7 +406,10 @@ private struct CreateAlertRequest: Encodable {
   let messageTemplateVersion: String
 }
 
-private struct AcknowledgmentRequest: Encodable { let action: String }
+private struct AcknowledgmentRequest: Encodable {
+  let action: String
+  let response: GuardianHelpResponse?
+}
 private struct CheckInProposalRequest: Encodable {
   let proposalId: String
   let cadence: String
@@ -407,6 +417,7 @@ private struct CheckInProposalRequest: Encodable {
   let timeZoneIdentifier: String
   let condition: GuardianCheckInCondition
   let graceMinutes: Int
+  let windowMinutes: Int?
   let proposalConsentVersion: String
 }
 private struct CheckInDecisionRequest: Encodable {

@@ -210,6 +210,8 @@ struct ScreeningFlowView: View {
                 safetyPlan: model.safetyPlan,
                 isSample: configuration.scenario != .live,
                 guardianAlertState: guardianAlertState,
+                guardianResponse: guardianAlertState == .guardianConfirmed
+                  ? model.guardianActiveAlert?.guardian.response : nil,
                 onRetryGuardianAlert: {
                   #if INTERNAL_BUILD
                   beginGuardianAlert(for: outcome)

@@ -20,6 +20,9 @@ struct GuardianCenterView: View {
     bySettingHour: 22, minute: 0, second: 0, of: Date()
   ) ?? Date()
   @State private var checkInCondition: GuardianCheckInCondition = .awayFromHome
+  /// Zero is the same time every day; above zero the check-in falls at a
+  /// random minute within that many minutes of the chosen time.
+  @State private var checkInWindowMinutes = 0
 
   var body: some View {
     NavigationStack {
@@ -262,7 +265,20 @@ struct GuardianCenterView: View {
       urgentGuardianCard.dsAppear(1)
     }
 
-    relationshipCard(session).dsAppear(hasActiveHelpRequest ? 2 : 1)
+    if session.role == .guardian, let alert = model.guardianActiveAlert,
+      alert.personActionState == .requestingHelp || alert.personActionState == .guardianConfirmed
+    {
+      if alert.personActionState == .guardianConfirmed {
+        acknowledgementCard(
+          guardianConfirmationText(alert),
+          symbol: alert.guardian.response?.symbol ?? "hand.raised.fill"
+        )
+        .dsAppear(1)
+      }
+      GuardianHelpActionsView().dsAppear(2)
+    }
+
+    relationshipCard(session).dsAppear(hasActiveHelpRequest ? 3 : 1)
 
     if let warning = model.guardianRelationship?.expiryWarning {
       expiryWarningCard(warning)
@@ -272,16 +288,6 @@ struct GuardianCenterView: View {
     if model.guardianRelationshipIsActive {
       checkInSection(session)
         .dsAppear(hasActiveHelpRequest ? 4 : 3)
-    }
-
-    if session.role == .guardian,
-      model.guardianActiveAlert?.personActionState == .guardianConfirmed
-    {
-      acknowledgementCard(
-        "You confirmed that you’re helping.",
-        symbol: "hand.raised.fill"
-      )
-      .dsAppear(3)
     }
 
     if session.role == .person, let alert = model.guardianActiveAlert {
@@ -434,8 +440,29 @@ struct GuardianCenterView: View {
           )
 
           DSRows {
+            HStack {
+              Text("Timing")
+                .font(DSFont.body)
+                .foregroundStyle(DSPalette.textPrimary)
+              Spacer()
+              Picker("Timing", selection: $checkInWindowMinutes) {
+                Text("Same time every day").tag(0)
+                Text("Random, within 1 hour").tag(60)
+                Text("Random, within 2 hours").tag(120)
+                Text("Random, within 3 hours").tag(180)
+                Text("Random, within 4 hours").tag(240)
+              }
+              .labelsHidden()
+              .pickerStyle(.menu)
+              .tint(DSPalette.accent)
+            }
+            .frame(minHeight: DSHit.minimum)
+            .padding(.vertical, DSSpace.xs)
+
+            DSSeparator()
+
             DatePicker(
-              "Check-in time",
+              checkInWindowMinutes > 0 ? "Earliest time" : "Check-in time",
               selection: $checkInTime,
               displayedComponents: .hourAndMinute
             )
@@ -464,6 +491,13 @@ struct GuardianCenterView: View {
             .padding(.vertical, DSSpace.xs)
           }
 
+          if checkInWindowMinutes > 0 {
+            privacyNote(
+              "Sober picks a different minute each day inside the window. Neither of you is shown it ahead of time; they get a reminder when it arrives.",
+              symbol: "shuffle"
+            )
+          }
+
           if checkInCondition == .awayFromHome {
             privacyNote(
               "Sober asks them for a one-time location check. You never see their location or distance.",
@@ -480,7 +514,8 @@ struct GuardianCenterView: View {
             model.guardianCheckInPlan == nil ? "Send for approval" : "Propose updated plan"
           ) {
             Task {
-              await model.proposeGuardianCheckIn(at: checkInTime, condition: checkInCondition)
+              await model.proposeGuardianCheckIn(
+                at: checkInTime, condition: checkInCondition, windowMinutes: checkInWindowMinutes)
             }
           }
           .buttonStyle(DSPrimaryButtonStyle())
@@ -577,7 +612,13 @@ struct GuardianCenterView: View {
 
   private func checkInPlanSummary(_ plan: GuardianCheckInPlanSnapshot) -> some View {
     DSRows {
-      DSValueRow(label: "Time", value: "Daily at \(plan.displayTime)")
+      if let window = plan.windowDescription {
+        DSValueRow(label: "Time", value: "Random each day")
+        DSSeparator()
+        DSValueRow(label: "Window", value: window)
+      } else {
+        DSValueRow(label: "Time", value: "Daily at \(plan.displayTime)")
+      }
       DSSeparator()
       DSValueRow(label: "Applies", value: plan.condition.title)
       DSSeparator()
@@ -772,7 +813,7 @@ struct GuardianCenterView: View {
   private func personAlertText(_ alert: GuardianAlertSnapshot) -> String {
     switch alert.personActionState {
     case .guardianConfirmed:
-      "Your Guardian confirmed they’re helping."
+      alert.guardian.response?.personText ?? "Your Guardian confirmed they’re helping."
     case .requestingHelp:
       "Your help request is still active."
     case .actNow, .unknown:
@@ -782,6 +823,13 @@ struct GuardianCenterView: View {
 
   private func personAlertIcon(_ alert: GuardianAlertSnapshot) -> String {
     alert.personActionState == .guardianConfirmed
-      ? "hand.raised.fill" : "exclamationmark.bubble.fill"
+      ? (alert.guardian.response?.symbol ?? "hand.raised.fill") : "exclamationmark.bubble.fill"
+  }
+
+  private func guardianConfirmationText(_ alert: GuardianAlertSnapshot) -> String {
+    guard let response = alert.guardian.response, response != .unknown else {
+      return "You confirmed that you’re helping."
+    }
+    return "You told them: “\(response.guardianLabel)”."
   }
 }

@@ -20,10 +20,19 @@ import {
 const alertLifetimeMilliseconds = 24 * 60 * 60 * 1000;
 const nonceLifetimeMilliseconds = 10 * 60 * 1000;
 const allowedAlertFields = new Set(["occurredAt", "result", "source", "messageTemplateVersion"]);
-const allowedCheckInProposalFields = new Set([
+const requiredCheckInProposalFields = [
   "proposalId", "cadence", "localTime", "timeZoneIdentifier", "condition", "graceMinutes",
   "proposalConsentVersion",
-]);
+];
+// `windowMinutes` is optional so an older app's proposal still validates.
+// When it is above zero the check-in falls at a different minute each day
+// between `localTime` and `localTime + windowMinutes`; the app derives that
+// minute from the proposal ID and the date, so no time is stored here.
+const allowedCheckInProposalFields = new Set([...requiredCheckInProposalFields, "windowMinutes"]);
+const maximumCheckInWindowMinutes = 360;
+// What a Guardian can say they are doing about a help request. Fixed choices
+// only: no free text, location, or result ever travels with a reply.
+const allowedGuardianResponses = ["pickingUp", "sendingRide", "callMe"];
 const allowedLocationSharingFields = new Set([
   "decisionId", "enabled", "participantConsentVersion",
 ]);
@@ -202,6 +211,7 @@ export async function handleRelationshipRequest(storage, request) {
       timeZoneIdentifier: input.value.timeZoneIdentifier,
       condition: input.value.condition,
       graceMinutes: input.value.graceMinutes,
+      windowMinutes: input.value.windowMinutes ?? 0,
       proposalConsentVersion: input.value.proposalConsentVersion,
       participantConsentVersion: null,
       proposedAt: now,
@@ -365,15 +375,22 @@ export async function handleRelationshipRequest(storage, request) {
     const input = await jsonBody(request);
     const eventId = alertMatch[1];
     const alert = current.alerts[eventId];
-    if (!input.ok || Object.keys(input.value).length !== 1 || input.value.action !== "helping"
+    if (!input.ok || !validAcknowledgmentBody(input.value)
       || !alert || alert.canonicalEventId !== eventId) return error(404, "notFound");
+    const now = new Date().toISOString();
     if (!alert.acknowledgedAt) {
-      const now = new Date().toISOString();
       alert.acknowledgedAt = now;
       alert.updatedAt = now;
       alert.version += 1;
       alert.workflowState = "guardianAcknowledged";
       alert.personActionState = "guardianConfirmed";
+    }
+    // A reply can be added or changed after "I'm helping"; sending the plain
+    // acknowledgment again never clears one.
+    if (input.value.response && alert.guardianResponse !== input.value.response) {
+      alert.guardianResponse = input.value.response;
+      alert.updatedAt = now;
+      alert.version += 1;
     }
     await storage.put("state", current);
     return json({ alert: alertView(alert, eventId) });
@@ -452,6 +469,7 @@ function checkInPlanView(plan) {
     timeZoneIdentifier: plan.timeZoneIdentifier,
     condition: plan.condition,
     graceMinutes: plan.graceMinutes,
+    windowMinutes: plan.windowMinutes ?? 0,
     proposedAt: plan.proposedAt,
     decidedAt: plan.decidedAt,
     lastCompletion: plan.lastCompletion,
@@ -484,7 +502,7 @@ function alertView(alert, requestedEventId) {
     createdAt: alert.createdAt,
     updatedAt: alert.updatedAt,
     expiresAt: alert.expiresAt,
-    guardian: { acknowledgedAt: alert.acknowledgedAt },
+    guardian: { acknowledgedAt: alert.acknowledgedAt, response: alert.guardianResponse ?? null },
     nextPollAfterMilliseconds: 2000,
   };
 }
@@ -531,8 +549,12 @@ function validAlertBody(value) {
 }
 
 function validCheckInProposalBody(value) {
-  if (!value || Object.keys(value).length !== allowedCheckInProposalFields.size
+  if (!value || !requiredCheckInProposalFields.every((key) => Object.hasOwn(value, key))
     || !Object.keys(value).every((key) => allowedCheckInProposalFields.has(key))) return false;
+  if (Object.hasOwn(value, "windowMinutes")
+    && (!Number.isInteger(value.windowMinutes)
+      || value.windowMinutes < 0
+      || value.windowMinutes > maximumCheckInWindowMinutes)) return false;
   if (typeof value.proposalId !== "string"
     || !/^[0-9a-f-]{36}$/.test(value.proposalId)
     || value.cadence !== "daily"
@@ -551,6 +573,13 @@ function validCheckInProposalBody(value) {
     return false;
   }
   return true;
+}
+
+function validAcknowledgmentBody(value) {
+  if (!value || value.action !== "helping") return false;
+  const keys = Object.keys(value);
+  if (keys.length === 1) return true;
+  return keys.length === 2 && allowedGuardianResponses.includes(value.response);
 }
 
 function validCheckInDecisionBody(value) {

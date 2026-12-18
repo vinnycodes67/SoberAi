@@ -38,7 +38,8 @@ public v1 capability:
 
 - Single-use guardian invites and relationship-scoped P-256 signed requests
 - Immediate in-app help requests for live `SIGNALS_DETECTED` results
-- Guardian-proposed daily check-in times with explicit screened-person acceptance or decline
+- Guardian-proposed daily check-in times, fixed or at a random minute inside a window, with explicit screened-person acceptance or decline
+- On a help request, Guardian links that open Uber, Lyft or Apple Maps with the person's Circle location as the pickup (only while they share it), and three fixed replies: coming to get you, sending a ride, call me
 - Optional “away from Home” condition using a one-time, foreground-only location check; the Home coordinate stays in this-device-only Keychain storage
 - Local daily reminders and completion-only Guardian status; neither the location nor screening outcome is shared
 - A private Circle Map with a consented latest-location marker, accuracy radius, freshness state, and foreground/background permission controls

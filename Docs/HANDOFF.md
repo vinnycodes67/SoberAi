@@ -124,6 +124,54 @@ Use a Face ID iPhone, with the internal build for the model items.
   summarised on the internal Research screen. **Still don't quote vision
   numbers until real captures have filled it (1.10).**
 
+### Guardian: ride links, replies and random check-ins (built 2026-12-17, internal only)
+
+Built on `guardian/ride-link-random-checks`. Nothing here is in the public
+build's navigation, and none of it has run on a real iPhone or against the
+deployed relay.
+
+- **Ride and directions links.** On an active help request the Guardian sees
+  "Get them home": Uber, Lyft and Apple Maps links with the person's Circle
+  location as the pickup (`GuardianRideLinks`, `GuardianHelpActionsView`).
+  The location comes only from Circle sharing; the help request still carries
+  none. Sober does not book, pay for or track a ride.
+- **Replies.** The Guardian can answer "I'm coming to get you", "I'm sending a
+  ride" or "Call me". The person sees it in Guardian Mode and on the result
+  screen. Relay: optional `response` on the acknowledgment.
+- **Random check-ins.** A plan can have a window of 1 to 4 hours after the
+  chosen time; each day's minute differs and is shown to neither person ahead
+  of time. Relay: optional `windowMinutes` on the proposal.
+- **Tests:** `GuardianHelpResponseTests` (16) in `SoberTests`; two relay tests
+  in `Backend/worker.test.js` ("a random-window proposal stores only the
+  window" and "a guardian reply is one fixed choice").
+
+**Needs two iPhones and the relay redeployed** (the deployed Worker rejects a
+reply or a window until it has this code):
+
+| Check | How | If it fails |
+|---|---|---|
+| Uber link | With Circle sharing on and a help request active, tap "Request an Uber to them" on the Guardian's phone, with and without the Uber app installed | The pickup must be the shared spot. The link has no `client_id`; if Uber refuses it, register one and add it in `GuardianRideLinks.uber` |
+| Lyft link | Same, "Request a Lyft to them" | **The format was written from memory**; Lyft's developer site could not be reached. Fix `GuardianRideLinks.lyft` from Lyft's current docs |
+| Directions | Tap "Directions to pick them up" | Apple Maps should open driving directions to the shared spot |
+| Replies | Tap each reply on the Guardian's phone | The person's phone must show that reply within a few seconds, and a later reply must replace it |
+| Random reminder | Accept a random plan, close Sober, wait for the window | One reminder arrives inside the window, at a different minute the next day. After midnight a late check-in must still count for the night before |
+
+**Still guesses:** `GuardianRideLinks.maximumPickupAgeSeconds` (10 minutes) and
+`maximumPickupAccuracyMeters` (100 m), past which the Guardian is told to
+confirm the location first; `SystemGuardianCheckInScheduler.windowReminderDays`
+(14).
+
+**Known limits:**
+- There is still no push or SMS. The Guardian only learns of a help request
+  with Sober open, and the person's reminder is a local one.
+- A random plan's minute is derived on the person's phone, so it is hidden by
+  the app but not secret from someone who inspects their phone. Real
+  unpredictability needs the relay to pick the time and push it.
+- Reminders for a random plan are queued 14 days ahead and refilled when Sober
+  is opened; someone who does not open it for longer stops getting them.
+- A scheduled check-in's result is still not shared with the Guardian. Only a
+  live "signals detected" result creates a help request, as before.
+
 ## 3. Pupil model: unfinished work (Shrey)
 
 - **2026-10-08 run: not shipped.** See
