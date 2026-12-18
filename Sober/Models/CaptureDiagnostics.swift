@@ -95,7 +95,12 @@ struct CaptureAssessment: Equatable, Sendable {
   /// What to do about it. Nil when the capture is clear.
   let guidance: String?
 
-  static func assess(_ quality: CaptureQualitySnapshot, image: CaptureImageStats?) -> CaptureAssessment {
+  /// `calibration` is the follow-the-dot calibration run before an eye task,
+  /// when there was one. Failing it never makes a capture invalid.
+  static func assess(
+    _ quality: CaptureQualitySnapshot, image: CaptureImageStats?,
+    calibration: OcularCalibrationMetrics? = nil
+  ) -> CaptureAssessment {
     guard quality.isUsable else {
       return CaptureAssessment(verdict: .invalid, guidance: quality.primaryGuidance)
     }
@@ -109,6 +114,9 @@ struct CaptureAssessment: Equatable, Sendable {
       if image.isBlurry {
         return CaptureAssessment(verdict: .degraded, guidance: "The image is soft. Hold the phone steady and wipe the camera.")
       }
+    }
+    if let calibration, !calibration.passed {
+      return CaptureAssessment(verdict: .degraded, guidance: OcularCalibrationMetrics.degradedGuidance)
     }
     if quality.frameRate < 30 {
       return CaptureAssessment(verdict: .degraded, guidance: "The camera is running slowly. Hold still.")
@@ -138,6 +146,17 @@ struct CaptureTelemetry: Codable, Equatable, Sendable {
   var multipleFaceFraction: Double
   var image: CaptureImageStats?
   var verdict: CaptureVerdict?
+  /// False when this iPhone's display was not in
+  /// `DisplayGeometry.pixelsPerInchByNativeHeight`, so screen-gaze
+  /// millimetres used the fallback density. Nil for captures recorded before
+  /// screen gaze existed, or when no display could be read.
+  var displayIsKnownModel: Bool? = nil
+  /// Measured gaze noise for this capture and the saccade threshold it set:
+  /// the eye-in-head gaze, and the calibrated screen gaze when calibration
+  /// met its bar. Nil for captures recorded before it existed and when there
+  /// was too little steady gaze to estimate it.
+  var eyeInHeadGazeNoise: OcularNoiseFloor? = nil
+  var calibratedGazeNoise: OcularNoiseFloor? = nil
 
   var detectionRate: Double {
     framesObserved > 0 ? Double(framesWithFace) / Double(framesObserved) : 0
@@ -158,6 +177,8 @@ struct CaptureTelemetryRecorder: Sendable {
   private var latencies: [Double] = []
   private var imageSum: CaptureImageStats?
   private var imageCount = 0
+  /// Set by the service when the capture starts.
+  var displayIsKnownModel: Bool?
 
   private static let keep = 600
 
@@ -216,7 +237,8 @@ struct CaptureTelemetryRecorder: Sendable {
       p95LatencyMilliseconds: Self.percentile(latencies, 0.95),
       multipleFaceFraction: framesWithFace > 0 ? Double(multipleFaceFrames) / Double(framesWithFace) : 0,
       image: averageImage,
-      verdict: verdict
+      verdict: verdict,
+      displayIsKnownModel: displayIsKnownModel
     )
   }
 

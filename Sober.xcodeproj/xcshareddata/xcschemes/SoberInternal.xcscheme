@@ -39,6 +39,17 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8A033F4B0D2517655AFAF4E4"
+               BuildableName = "SoberInternalTests.xctest"
+               BlueprintName = "SoberInternalTests"
+               ReferencedContainer = "container:Sober.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

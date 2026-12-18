@@ -122,6 +122,29 @@ final class FaceTrackingService: NSObject, ObservableObject {
   private let maximumSamples = 1_800
   private var observedFrameCount = 0
   private var protocolStartedAt: TimeInterval?
+  /// Set while the follow-the-dot calibration that precedes the protocol is
+  /// running. On the same clock as ARKit's frame timestamps.
+  private(set) var eyeCalibrationStartedAt: TimeInterval?
+  /// The stimulus field in screen points, from the view that draws the dot.
+  private var eyeCalibrationField: CGRect?
+  /// The calibration fitted for the protocol about to run or running. In
+  /// memory only: its quality numbers are stored with the capture, and it is
+  /// dropped when the capture ends or is abandoned.
+  @Published private(set) var eyeCalibration: OcularCalibration?
+  #if INTERNAL_BUILD
+  /// Lateral hold (exploratory): set while that optional step runs, after
+  /// the protocol's summary has been computed. Internal builds only.
+  private(set) var lateralHoldStartedAt: TimeInterval?
+  /// The finished capture's calibration, kept in memory for the hold only.
+  private var lateralHoldCalibration: OcularCalibration?
+  /// What the finished capture published, put back when the hold ends so the
+  /// hold leaves no trace on it.
+  private var publishedBeforeLateralHold:
+    (quality: CaptureQualitySnapshot, status: FaceTrackingStatus, assessment: CaptureAssessment, sampleCount: Int)?
+  /// Device QA readout: how many faces ARKit is tracking. The capture itself
+  /// only ever needs to know whether that is more than one.
+  @Published private(set) var trackedFaceCount = 0
+  #endif
   private var captureStartedAt: TimeInterval?
   private var recentHeadPositions: [SIMD3<Float>] = []
   private var qualityHistory = CaptureQualityHistory()
@@ -134,6 +157,10 @@ final class FaceTrackingService: NSObject, ObservableObject {
   /// recording, so the capture is not scored, however good it looks after.
   private var captureWasInterrupted = false
   private var telemetry = CaptureTelemetryRecorder()
+  /// Read on the main actor when a capture starts, never from ARKit's
+  /// delegate queue. Nil when no window scene was available: screen gaze is
+  /// then not computed.
+  private var display: DisplayGeometry?
   private var latestImage: CaptureImageStats?
   /// Face centre on the mirrored preview, for directional guidance.
   private var screenOffset: CGPoint?
@@ -169,22 +196,136 @@ final class FaceTrackingService: NSObject, ObservableObject {
     }
   }
 
-  func startCalibration() {
-    beginCapture()
+  /// `display` defaults to the foreground scene's screen, read here on the
+  /// main actor.
+  func startCalibration(display: DisplayGeometry? = nil) {
+    eyeCalibrationStartedAt = nil
+    eyeCalibration = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
+    beginCapture(display: display)
   }
 
-  func startOcularProtocol(variant: OcularProtocolVariant = .full) {
+  /// Starts the follow-the-dot calibration that runs immediately before the
+  /// protocol (`OcularCalibrationSchedule`). `field` is the stimulus field in
+  /// screen points. Call `finishEyeCalibration()` when its time is up, then
+  /// `startOcularProtocol`.
+  func startEyeCalibration(field: CGRect?, display: DisplayGeometry? = nil) {
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
+    eyeCalibration = nil
+    eyeCalibrationField = field
+    eyeCalibrationStartedAt = ProcessInfo.processInfo.systemUptime
+    beginCapture(display: display)
+  }
+
+  /// Fits the calibration and discards its samples, so none of them is in the
+  /// buffer when the protocol starts. Nil when no calibration was running.
+  @discardableResult
+  func finishEyeCalibration() -> OcularCalibration? {
+    guard let startedAt = eyeCalibrationStartedAt else { return nil }
+    let calibration = OcularCalibrationFitter.fit(
+      samples: samples, startedAt: startedAt, field: eyeCalibrationField, display: display)
+    eyeCalibrationStartedAt = nil
+    discardSamples()
+    sampleCount = 0
+    eyeCalibration = calibration
+    return calibration
+  }
+
+  /// The protocol itself starts exactly as it did before calibration existed:
+  /// a fresh buffer, a fresh quality history and a restarted session. A
+  /// calibration fitted just before is kept for this capture.
+  func startOcularProtocol(variant: OcularProtocolVariant = .full, display: DisplayGeometry? = nil) {
     activeProtocolVariant = variant
+    eyeCalibrationStartedAt = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     protocolStartedAt = ProcessInfo.processInfo.systemUptime
-    beginCapture(preserveProtocolStart: true)
+    beginCapture(preserveProtocolStart: true, display: display)
   }
 
   func pause() {
     wantsSessionRunning = false
     session.pause()
     discardSamples()
+    eyeCalibrationStartedAt = nil
+    eyeCalibration = nil
+    #if INTERNAL_BUILD
+    clearLateralHold()
+    #endif
     if status == .tracking { status = .idle }
   }
+
+  #if INTERNAL_BUILD
+  // MARK: - Lateral hold (exploratory), internal builds only
+
+  /// Starts the lateral hold (exploratory) as its own capture. Call it only
+  /// after `stopOcularProtocol()` has returned the capture's summary: the
+  /// scored protocol has ended and been analysed by then, so nothing in the
+  /// hold can reach it. Call `finishLateralHold(after:)` when its time is up.
+  func startLateralHold(display: DisplayGeometry? = nil) {
+    publishedBeforeLateralHold = (quality, status, assessment, sampleCount)
+    eyeCalibrationStartedAt = nil
+    lateralHoldStartedAt = ProcessInfo.processInfo.systemUptime
+    beginCapture(display: display)
+  }
+
+  /// Measures the hold, discards its samples, and returns `summary` with the
+  /// measures attached to its recorded detail. Everything scored in `summary`
+  /// is returned as it came in. An interrupted hold records nothing.
+  func finishLateralHold(after summary: GazeCaptureSummary) -> GazeCaptureSummary {
+    guard let startedAt = lateralHoldStartedAt else { return summary }
+    wantsSessionRunning = false
+    session.pause()
+    let metrics = captureWasInterrupted
+      ? nil
+      : OcularLateralHoldAnalyzer.analyze(
+        samples: samples, startedAt: startedAt, calibration: lateralHoldCalibration,
+        protocolDetailed: summary.detailed)
+    discardSamples()
+    if let published = publishedBeforeLateralHold {
+      quality = published.quality
+      status = published.status
+      assessment = published.assessment
+      sampleCount = published.sampleCount
+    }
+    clearLateralHold()
+    return summary.with(lateralHold: metrics)
+  }
+
+  private func clearLateralHold() {
+    lateralHoldStartedAt = nil
+    lateralHoldCalibration = nil
+    publishedBeforeLateralHold = nil
+  }
+
+  // MARK: - Device QA readout, internal builds only
+
+  /// Gaze noise over the newest `seconds` of the in-memory buffer, and the
+  /// saccade threshold it would set. Meaningful only while the person looks
+  /// at one point and holds still. Numbers out; nothing is kept.
+  func liveSteadyNoise(overLast seconds: Double = 2) -> OcularNoiseFloor? {
+    guard let newest = samples.last?.timestamp else { return nil }
+    let recent = samples.filter { $0.timestamp >= newest - seconds }
+    let labels = OcularDetailedAnalyzer.labels(for: recent)
+    var times: [Double] = []
+    var xs: [Double] = []
+    var ys: [Double] = []
+    for (sample, label) in zip(recent, labels) where label == .valid {
+      times.append(sample.timestamp)
+      xs.append((sample.leftGazeX + sample.rightGazeX) / 2)
+      ys.append((sample.leftGazeY + sample.rightGazeY) / 2)
+    }
+    return OcularDetailedAnalyzer.noiseFloor(
+      OcularDetailedAnalyzer.steadyNoise(
+        times: times, xs: xs, ys: ys, unitsToDegrees: OcularDetailedAnalyzer.degreesPerGazeUnit),
+      frameSeconds: OcularDetailedAnalyzer.median(OcularDetailedAnalyzer.positiveIntervals(recent)))
+  }
+  #endif
 
   /// Per-frame face data lives only for the task that captured it. The privacy
   /// policy says it is gone when the task ends, so it is
@@ -216,15 +357,25 @@ final class FaceTrackingService: NSObject, ObservableObject {
       samples: samples,
       observedFrameCount: observedFrameCount,
       liveQuality: finalQuality,
-      variant: activeProtocolVariant
+      variant: activeProtocolVariant,
+      calibration: eyeCalibration
     )
     discardSamples()
     quality = summary.quality
     status = summary.quality.isUsable
       ? .tracking
       : .limited(summary.quality.primaryGuidance)
-    assessment = CaptureAssessment.assess(summary.quality, image: telemetry.averageImage)
-    return summary.with(telemetry: telemetry.summary(verdict: assessment.verdict))
+    assessment = CaptureAssessment.assess(
+      summary.quality, image: telemetry.averageImage, calibration: eyeCalibration?.metrics)
+    #if INTERNAL_BUILD
+    // Kept in memory for the lateral hold (exploratory), if it runs next.
+    lateralHoldCalibration = eyeCalibration
+    #endif
+    eyeCalibration = nil
+    var captureTelemetry = telemetry.summary(verdict: assessment.verdict)
+    captureTelemetry.eyeInHeadGazeNoise = summary.detailed?.noiseFloor
+    captureTelemetry.calibratedGazeNoise = summary.detailed?.calibratedGaze?.noiseFloor
+    return summary.with(telemetry: captureTelemetry)
   }
 
   /// Builds a summary for an ocular protocol that never produced measurements
@@ -259,7 +410,8 @@ final class FaceTrackingService: NSObject, ObservableObject {
     )
   }
 
-  private func beginCapture(preserveProtocolStart: Bool = false) {
+  private func beginCapture(preserveProtocolStart: Bool = false, display: DisplayGeometry? = nil) {
+    self.display = display ?? DisplayGeometry.current()
     samples.removeAll(keepingCapacity: true)
     sampleCount = 0
     observedFrameCount = 0
@@ -271,6 +423,7 @@ final class FaceTrackingService: NSObject, ObservableObject {
     headPosition = .faceNotDetected
     captureWasInterrupted = false
     telemetry = CaptureTelemetryRecorder()
+    telemetry.displayIsKnownModel = self.display?.isKnownModel
     latestImage = nil
     screenOffset = nil
     wantsSessionRunning = true
@@ -360,6 +513,9 @@ final class FaceTrackingService: NSObject, ObservableObject {
   ) {
     guard wantsSessionRunning else { return }
     let otherFacesInView = trackedFaceCount > 1
+    #if INTERNAL_BUILD
+    if self.trackedFaceCount != trackedFaceCount { self.trackedFaceCount = trackedFaceCount }
+    #endif
     telemetry.recordFace(
       tracked: face.isTracked, faceCount: trackedFaceCount,
       timestamp: timestamp, now: ProcessInfo.processInfo.systemUptime)
@@ -379,12 +535,7 @@ final class FaceTrackingService: NSObject, ObservableObject {
       recentHeadPositions.removeFirst(recentHeadPositions.count - 30)
     }
 
-    let target: OcularTarget
-    if let protocolStartedAt {
-      target = OcularProtocolSchedule.target(at: timestamp - protocolStartedAt, variant: activeProtocolVariant)
-    } else {
-      target = OcularTarget(phase: .calibration, x: 0.5, y: 0.5)
-    }
+    let target = currentTarget(at: timestamp)
 
     // `headPosition` in this scope is the local SIMD3; the guide is published
     // on the property of the same name.
@@ -395,7 +546,7 @@ final class FaceTrackingService: NSObject, ObservableObject {
 
     let blinkLeft = face.blendShapes[.eyeBlinkLeft]?.doubleValue
     let blinkRight = face.blendShapes[.eyeBlinkRight]?.doubleValue
-    samples.append(OcularSample(
+    var sample = OcularSample(
       timestamp: timestamp,
       phase: target.phase,
       targetX: target.x,
@@ -409,17 +560,15 @@ final class FaceTrackingService: NSObject, ObservableObject {
       headZ: Double(head.columns.2.z),
       blinkLeft: blinkLeft,
       blinkRight: blinkRight
-    ))
-    if samples.count > maximumSamples {
-      // Calibration has no time limit. Trimming samples without trimming the
-      // frame count and start time made dropout climb past 30% and frame rate
-      // decay after ~40 s, so a calibration left open could never pass again.
-      let trimmed = samples.count - maximumSamples
-      samples.removeFirst(trimmed)
-      observedFrameCount = max(observedFrameCount - trimmed, samples.count)
-      captureStartedAt = samples.first?.timestamp
+    )
+    // Head-free gaze on the screen, from the same eye and face transforms
+    // plus the frame's camera pose. Recorded only (HANDOFF 2.5).
+    if let cameraTransform, let display {
+      sample.setScreenGaze(ScreenGazeGeometry.gaze(
+        face: head, leftEye: face.leftEyeTransform, rightEye: face.rightEyeTransform,
+        camera: cameraTransform, display: display))
     }
-    sampleCount = samples.count
+    appendSample(sample)
 
     let duration = max(timestamp - (captureStartedAt ?? timestamp), 0.1)
     let frameRate = samples.count > 1 ? Double(samples.count - 1) / duration : 0
@@ -474,8 +623,41 @@ final class FaceTrackingService: NSObject, ObservableObject {
       otherFacesInView: otherFacesInView
     )
     invalidateLiveCaptureIfInterrupted()
-    assessment = CaptureAssessment.assess(quality, image: latestImage)
+    assessment = CaptureAssessment.assess(quality, image: latestImage, calibration: eyeCalibration?.metrics)
     status = quality.isUsable ? .tracking : .limited(liveGuidance)
+  }
+
+  /// Where the dot is for a frame captured at `timestamp`.
+  private func currentTarget(at timestamp: TimeInterval) -> OcularTarget {
+    #if INTERNAL_BUILD
+    if let lateralHoldStartedAt {
+      return OcularLateralHoldSchedule.target(at: timestamp - lateralHoldStartedAt)
+    }
+    #endif
+    if let protocolStartedAt {
+      return OcularProtocolSchedule.target(at: timestamp - protocolStartedAt, variant: activeProtocolVariant)
+    }
+    if let eyeCalibrationStartedAt {
+      return OcularCalibrationSchedule.target(at: timestamp - eyeCalibrationStartedAt)
+    }
+    return OcularTarget(phase: .calibration, x: 0.5, y: 0.5)
+  }
+
+  /// Adds one sample to the bounded buffer. `ingest` is the only caller in the
+  /// app; it is not private so tests can feed samples, because the simulator
+  /// has no TrueDepth camera to produce them.
+  func appendSample(_ sample: OcularSample) {
+    samples.append(sample)
+    if samples.count > maximumSamples {
+      // Calibration has no time limit. Trimming samples without trimming the
+      // frame count and start time made dropout climb past 30% and frame rate
+      // decay after ~40 s, so a calibration left open could never pass again.
+      let trimmed = samples.count - maximumSamples
+      samples.removeFirst(trimmed)
+      observedFrameCount = max(observedFrameCount - trimmed, samples.count)
+      captureStartedAt = samples.first?.timestamp
+    }
+    sampleCount = samples.count
   }
 
   /// What to tell the person while the capture is not yet usable.

@@ -51,9 +51,36 @@ struct OcularDetailedAnalyzer: Sendable {
   /// two-point difference of median-of-3 filtered gaze, which drops one-frame
   /// spikes without smearing a saccade across the 33 ms a central difference
   /// would at 60 Hz.
+  ///
+  /// This is the floor. A capture whose measured gaze noise is high raises
+  /// its own threshold above it (`noiseFloor`).
   static let saccadeVelocityThreshold = 30.0
   /// Movements smaller than this, in degrees, are treated as noise.
   static let minimumSaccadeAmplitude = 0.5
+
+  // MARK: Noise floor
+
+  /// ENGINEERING GUESS (HANDOFF 1.17): a capture's saccade threshold is
+  /// `max(saccadeVelocityThreshold, noiseVelocityMultiplier x noise
+  /// velocity)`. Simulated Gaussian noise crosses five times its own RMS
+  /// speed in about 5 intervals per million, which is well under one false
+  /// saccade a capture. Real camera noise is not Gaussian and has not been
+  /// measured.
+  static let noiseVelocityMultiplier = 5.0
+  /// Fewer steady intervals than this is not a noise estimate.
+  static let minimumNoiseIntervals = 20
+  /// ENGINEERING GUESS: the smallest saccade a capture can see is its
+  /// threshold times one frame. When that is larger than this many degrees
+  /// the capture cannot resolve sub-degree saccades, and its detailed saccade
+  /// measures are marked degraded.
+  static let largestSaccadeStillResolved = 1.0
+  /// RMS speed over median speed for pure noise through this file's filter
+  /// (median of 3, then a two-point difference). Found by simulating
+  /// Gaussian noise: 1.55. It turns the median speed of a steady eye, which
+  /// a few real saccades do not move, into the noise's RMS speed. (An
+  /// unfiltered Rayleigh speed would give 1.20; the median filter leaves many
+  /// near-zero steps, which pulls the median down.)
+  static let filteredNoiseRMSOverMedian = 1.55
 
   // MARK: Phases
 
@@ -81,7 +108,8 @@ struct OcularDetailedAnalyzer: Sendable {
     samples: [OcularSample],
     variant: OcularProtocolVariant,
     blinkCount: Int?,
-    blinkRatePerMinute: Double?
+    blinkRatePerMinute: Double?,
+    calibration: OcularCalibration? = nil
   ) -> OcularDetailedMetrics? {
     guard variant != .noCamera else { return nil }
     var protocolSamples = samples.filter { $0.phase != .calibration && $0.timestamp.isFinite }
@@ -93,8 +121,19 @@ struct OcularDetailedAnalyzer: Sendable {
     guard !protocolSamples.isEmpty else { return nil }
 
     let labels = Self.labels(for: protocolSamples)
-    let track = Track(samples: protocolSamples, labels: labels)
+    var track = Track(samples: protocolSamples, labels: labels)
     let phases = Self.phases(for: variant)
+
+    // How noisy this capture's gaze was while the target held still, and the
+    // saccade threshold that noise allows. Everything below that counts
+    // saccades uses it.
+    let frame = Self.median(Self.positiveIntervals(protocolSamples))
+    let noise = Self.noiseFloor(
+      Self.pooled(
+        Self.noiseEstimate(track: track) { $0.phase == .fixation },
+        calibration?.eyeInHeadCentreNoise),
+      frameSeconds: frame)
+    if let noise { track.detectSaccades(threshold: noise.saccadeVelocityThreshold) }
 
     let validTime = Self.validTime(samples: protocolSamples, labels: labels)
     var coverage = OcularPhaseCoverage()
@@ -123,21 +162,33 @@ struct OcularDetailedAnalyzer: Sendable {
     let saccadeResult = enough(.saccades).map {
       saccadeMetrics(track: track, samples: protocolSamples, coverage: $0)
     }
-    let calibration = saccadeResult?.calibrationPoints ?? []
+    let saccadePoints = saccadeResult?.calibrationPoints ?? []
+    // Pursuit gain's scale: follow-the-dot calibration when it passed its
+    // quality bar, the saccade phase's settling points otherwise.
+    let calibrated = calibration?.metrics.passed == true ? calibration?.eyeInHeadPoints : nil
+    func scale(horizontal: Bool) -> (value: Double, source: OcularGainScaleSource)? {
+      if let calibrated, let value = Self.slope(calibrated, horizontal: horizontal) {
+        return (value, .calibration)
+      }
+      if let value = Self.calibrationSlope(saccadePoints, horizontal: horizontal, track: track) {
+        return (value, .saccadePhase)
+      }
+      return nil
+    }
     var horizontal: OcularPursuitMetrics?
     var vertical: OcularPursuitMetrics?
     if phases.contains(.horizontalPursuit) {
       horizontal = enough(.horizontalPursuit).map {
         pursuitMetrics(
           phase: .horizontalPursuit, horizontal: true, track: track, samples: protocolSamples,
-          scale: Self.calibrationSlope(calibration, horizontal: true, track: track), coverage: $0)
+          scale: scale(horizontal: true), coverage: $0)
       }
     }
     if phases.contains(.verticalPursuit) {
       vertical = enough(.verticalPursuit).map {
         pursuitMetrics(
           phase: .verticalPursuit, horizontal: false, track: track, samples: protocolSamples,
-          scale: Self.calibrationSlope(calibration, horizontal: false, track: track), coverage: $0)
+          scale: scale(horizontal: false), coverage: $0)
       }
     }
 
@@ -159,7 +210,12 @@ struct OcularDetailedAnalyzer: Sendable {
       gazeTransitionsPerMinute: transitionRate,
       binocular: binocularMetrics(samples: protocolSamples, labels: labels),
       blinkCount: blinkCount,
-      blinkRatePerMinute: blinkRatePerMinute.flatMap(Self.finite)
+      blinkRatePerMinute: blinkRatePerMinute.flatMap(Self.finite),
+      screenGaze: screenGazeMetrics(samples: protocolSamples, labels: labels),
+      calibration: calibration?.metrics,
+      calibratedGaze: calibratedGazeMetrics(
+        samples: protocolSamples, labels: labels, variant: variant, calibration: calibration),
+      noiseFloor: noise
     )
   }
 
@@ -289,6 +345,10 @@ struct OcularDetailedAnalyzer: Sendable {
     var events: [Event] = []
     /// Interval k is inside or within two intervals of a saccade.
     var nearSaccade: [Bool] = []
+    /// Degrees per unit of `x` and `y`.
+    private(set) var unitsToDegrees = OcularDetailedAnalyzer.degreesPerGazeUnit
+    /// The I-VT threshold `events` were cut with, deg/s.
+    private(set) var velocityThreshold = OcularDetailedAnalyzer.saccadeVelocityThreshold
 
     init(samples: [OcularSample], labels: [OcularSampleValidity]) {
       var segment = 0
@@ -306,6 +366,18 @@ struct OcularDetailedAnalyzer: Sendable {
           rightX: sample.rightGazeX, rightY: sample.rightGazeY,
           segment: segment))
       }
+      finish(unitsToDegrees: OcularDetailedAnalyzer.degreesPerGazeUnit)
+    }
+
+    /// A track over positions the caller built, with `unitsToDegrees` degrees
+    /// per unit of `x` and `y`. Same filter and saccade rules as above.
+    init(points: [Point], unitsToDegrees: Double) {
+      self.points = points
+      finish(unitsToDegrees: unitsToDegrees)
+    }
+
+    private mutating func finish(unitsToDegrees: Double) {
+      self.unitsToDegrees = unitsToDegrees
       let count = points.count
       guard count > 0 else { return }
 
@@ -334,25 +406,34 @@ struct OcularDetailedAnalyzer: Sendable {
         let vy = (points[k + 1].fy - points[k].fy) / dt
         intervalVX[k] = vx
         intervalVY[k] = vy
-        intervalSpeed[k] = hypot(vx, vy) * OcularDetailedAnalyzer.degreesPerGazeUnit
+        intervalSpeed[k] = hypot(vx, vy) * unitsToDegrees
       }
+      detectSaccades(threshold: OcularDetailedAnalyzer.saccadeVelocityThreshold)
+    }
 
+    /// Cuts the saccades again at `threshold` deg/s. Velocities are not
+    /// touched, so this can follow a noise estimate made from them.
+    mutating func detectSaccades(threshold: Double) {
+      velocityThreshold = threshold
+      events = []
+      let intervals = intervalSpeed.count
+      nearSaccade = Array(repeating: false, count: intervals)
       var k = 0
       while k < intervals {
-        guard let speed = intervalSpeed[k], speed >= OcularDetailedAnalyzer.saccadeVelocityThreshold
+        guard let speed = intervalSpeed[k], speed >= threshold
         else {
           k += 1
           continue
         }
         var last = k
         while last + 1 < intervals, let next = intervalSpeed[last + 1],
-          next >= OcularDetailedAnalyzer.saccadeVelocityThreshold
+          next >= threshold
         {
           last += 1
         }
         let from = points[k]
         let to = points[last + 1]
-        let amplitude = hypot(to.fx - from.fx, to.fy - from.fy) * OcularDetailedAnalyzer.degreesPerGazeUnit
+        let amplitude = hypot(to.fx - from.fx, to.fy - from.fy) * unitsToDegrees
         if amplitude >= OcularDetailedAnalyzer.minimumSaccadeAmplitude {
           events.append(Event(
             first: k, last: last, onset: (from.t + points[k + 1].t) / 2,
@@ -365,30 +446,108 @@ struct OcularDetailedAnalyzer: Sendable {
     }
   }
 
+  // MARK: - Noise floor
+
+  /// Gaze noise while the target held still. Derived numbers only.
+  struct NoiseEstimate: Equatable, Sendable {
+    /// Frame-to-frame position noise, both axes together, degrees RMS.
+    var positionRMSDegrees: Double
+    /// RMS speed of the filtered gaze the saccade detector thresholds, deg/s.
+    var velocityRMSDegreesPerSecond: Double
+    var intervalCount: Int
+  }
+
+  /// Noise over the track's intervals whose two points both pass `included`.
+  /// Medians throughout, so the few real saccades of a steady eye do not
+  /// count as noise. Nil from fewer than `minimumNoiseIntervals`.
+  static func noiseEstimate(track: Track, where included: (Point) -> Bool) -> NoiseEstimate? {
+    var speeds: [Double] = []
+    var stepsX: [Double] = []
+    var stepsY: [Double] = []
+    for k in track.intervalSpeed.indices {
+      guard let speed = track.intervalSpeed[k], included(track.points[k]), included(track.points[k + 1])
+      else { continue }
+      speeds.append(speed)
+      stepsX.append(abs(track.points[k + 1].x - track.points[k].x) * track.unitsToDegrees)
+      stepsY.append(abs(track.points[k + 1].y - track.points[k].y) * track.unitsToDegrees)
+    }
+    guard speeds.count >= minimumNoiseIntervals, let speed = median(speeds),
+      let stepX = median(stepsX), let stepY = median(stepsY)
+    else { return nil }
+    // A step between two frames carries both frames' noise: sigma * sqrt(2).
+    // 1.4826 x the median absolute step is the step's standard deviation.
+    let sigmaX = 1.4826 * stepX / 2.0.squareRoot()
+    let sigmaY = 1.4826 * stepY / 2.0.squareRoot()
+    guard let position = finite(hypot(sigmaX, sigmaY)), let velocity = finite(speed * filteredNoiseRMSOverMedian)
+    else { return nil }
+    return NoiseEstimate(
+      positionRMSDegrees: position, velocityRMSDegreesPerSecond: velocity, intervalCount: speeds.count)
+  }
+
+  /// The same estimate from a run of positions held on one still target,
+  /// `unitsToDegrees` degrees per unit. For the calibration's centre point,
+  /// whose samples are gone by the time the protocol is analysed.
+  static func steadyNoise(
+    times: [Double], xs: [Double], ys: [Double], unitsToDegrees: Double
+  ) -> NoiseEstimate? {
+    guard times.count == xs.count, times.count == ys.count else { return nil }
+    var points: [Point] = []
+    var segment = 0
+    for index in times.indices where times[index].isFinite && xs[index].isFinite && ys[index].isFinite {
+      if let last = points.last {
+        let gap = times[index] - last.t
+        if gap <= 0 { continue }
+        if gap > maximumGapSeconds { segment += 1 }
+      }
+      points.append(Point(
+        t: times[index], phase: .calibration, x: xs[index], y: ys[index],
+        leftX: xs[index], leftY: ys[index], rightX: xs[index], rightY: ys[index], segment: segment))
+    }
+    return noiseEstimate(track: Track(points: points, unitsToDegrees: unitsToDegrees)) { _ in true }
+  }
+
+  /// Two estimates as one, each weighted by the intervals behind it.
+  static func pooled(_ first: NoiseEstimate?, _ second: NoiseEstimate?) -> NoiseEstimate? {
+    guard let first else { return second }
+    guard let second else { return first }
+    let a = Double(first.intervalCount)
+    let b = Double(second.intervalCount)
+    guard a + b > 0 else { return nil }
+    func together(_ x: Double, _ y: Double) -> Double { ((a * x * x + b * y * y) / (a + b)).squareRoot() }
+    return NoiseEstimate(
+      positionRMSDegrees: together(first.positionRMSDegrees, second.positionRMSDegrees),
+      velocityRMSDegreesPerSecond: together(
+        first.velocityRMSDegreesPerSecond, second.velocityRMSDegreesPerSecond),
+      intervalCount: first.intervalCount + second.intervalCount)
+  }
+
+  /// The noise estimate with the saccade threshold it allows. Nil without an
+  /// estimate: the capture then keeps the fixed threshold and says nothing
+  /// about what it could resolve.
+  static func noiseFloor(_ estimate: NoiseEstimate?, frameSeconds: Double?) -> OcularNoiseFloor? {
+    guard let estimate, estimate.positionRMSDegrees.isFinite, estimate.velocityRMSDegreesPerSecond.isFinite
+    else { return nil }
+    let threshold = max(
+      saccadeVelocityThreshold, noiseVelocityMultiplier * estimate.velocityRMSDegreesPerSecond)
+    let frame = frameSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? (1.0 / 60)
+    let smallest = max(minimumSaccadeAmplitude, threshold * frame)
+    return OcularNoiseFloor(
+      positionRMSDegrees: estimate.positionRMSDegrees,
+      velocityRMSDegreesPerSecond: estimate.velocityRMSDegreesPerSecond,
+      intervalCount: estimate.intervalCount,
+      saccadeVelocityThreshold: threshold,
+      smallestResolvableSaccadeDegrees: smallest,
+      // A hair of tolerance: 30 deg/s at 30 Hz is one degree exactly.
+      resolvesSubDegreeSaccades: smallest <= largestSaccadeStillResolved + 1e-6)
+  }
+
   // MARK: - Fixation
 
   private func fixationMetrics(track: Track, coverage: Double) -> OcularFixationMetrics {
     let indices = track.points.indices.filter { track.points[$0].phase == .fixation }
     let xs = indices.map { track.points[$0].x * Self.degreesPerGazeUnit }
     let ys = indices.map { track.points[$0].y * Self.degreesPerGazeUnit }
-    var rms: Double?
-    var bcea: Double?
-    if xs.count >= 2 {
-      let mx = Self.mean(xs)
-      let my = Self.mean(ys)
-      var sxx = 0.0, syy = 0.0, sxy = 0.0
-      for i in xs.indices {
-        sxx += (xs[i] - mx) * (xs[i] - mx)
-        syy += (ys[i] - my) * (ys[i] - my)
-        sxy += (xs[i] - mx) * (ys[i] - my)
-      }
-      let n = Double(xs.count)
-      rms = Self.finite(sqrt((sxx + syy) / n))
-      let sdx = sqrt(sxx / (n - 1))
-      let sdy = sqrt(syy / (n - 1))
-      let rho = sdx > 0 && sdy > 0 ? min(max(sxy / (n - 1) / (sdx * sdy), -1), 1) : 0
-      bcea = Self.finite(2 * Double.pi * Self.bceaK * sdx * sdy * sqrt(1 - rho * rho))
-    }
+    let (rms, bcea) = Self.dispersion(xs: xs, ys: ys)
 
     // Longest run of fixation points joined by non-saccadic intervals.
     var longest: Double?
@@ -396,7 +555,7 @@ struct OcularDetailedAnalyzer: Sendable {
     var previous: Int?
     for index in indices {
       if let prior = previous, prior + 1 == index, let speed = track.intervalSpeed[prior],
-        speed < Self.saccadeVelocityThreshold, let start = runStart
+        speed < track.velocityThreshold, let start = runStart
       {
         let length = track.points[index].t - start
         longest = max(longest ?? 0, length)
@@ -415,6 +574,28 @@ struct OcularDetailedAnalyzer: Sendable {
     )
   }
 
+  /// Spread of gaze positions already in degrees: RMS distance from the mean
+  /// and the 68% bivariate contour ellipse area.
+  static func dispersion(xs: [Double], ys: [Double]) -> (rms: Double?, bcea: Double?) {
+    guard xs.count >= 2, xs.count == ys.count else { return (nil, nil) }
+    let mx = mean(xs)
+    let my = mean(ys)
+    var sxx = 0.0, syy = 0.0, sxy = 0.0
+    for i in xs.indices {
+      sxx += (xs[i] - mx) * (xs[i] - mx)
+      syy += (ys[i] - my) * (ys[i] - my)
+      sxy += (xs[i] - mx) * (ys[i] - my)
+    }
+    let n = Double(xs.count)
+    let sdx = sqrt(sxx / (n - 1))
+    let sdy = sqrt(syy / (n - 1))
+    let rho = sdx > 0 && sdy > 0 ? min(max(sxy / (n - 1) / (sdx * sdy), -1), 1) : 0
+    return (
+      finite(sqrt((sxx + syy) / n)),
+      finite(2 * Double.pi * bceaK * sdx * sdy * sqrt(1 - rho * rho))
+    )
+  }
+
   // MARK: - Pursuit
 
   private func pursuitMetrics(
@@ -422,7 +603,7 @@ struct OcularDetailedAnalyzer: Sendable {
     horizontal: Bool,
     track: Track,
     samples: [OcularSample],
-    scale: Double?,
+    scale: (value: Double, source: OcularGainScaleSource)?,
     coverage: Double
   ) -> OcularPursuitMetrics {
     let phaseSamples = samples.filter { $0.phase == phase }
@@ -443,58 +624,11 @@ struct OcularDetailedAnalyzer: Sendable {
     let gazeTimes = indices.map { track.points[$0].t }
     let gazeAxis = indices.map { horizontal ? track.points[$0].fx : track.points[$0].fy }
 
-    // Cross-correlation over the lag range, refined by a parabola through the
-    // best step and its neighbours.
-    func correlation(at lag: Double) -> Double? {
-      var n = 0.0, sg = 0.0, st = 0.0, sgg = 0.0, stt = 0.0, sgt = 0.0
-      var cursor = 0
-      for index in gazeTimes.indices {
-        guard let target = Self.interpolate(targetTimes, targetValues, at: gazeTimes[index] - lag, cursor: &cursor)
-        else { continue }
-        let gaze = gazeAxis[index]
-        n += 1
-        sg += gaze
-        st += target
-        sgg += gaze * gaze
-        stt += target * target
-        sgt += gaze * target
-      }
-      guard n >= Double(Self.minimumPhaseSamples) else { return nil }
-      let covariance = sgt - sg * st / n
-      let gazeEnergy = sgg - sg * sg / n
-      let targetEnergy = stt - st * st / n
-      guard gazeEnergy > 1e-12, targetEnergy > 1e-12 else { return nil }
-      return Self.finite(min(abs(covariance) / sqrt(gazeEnergy * targetEnergy), 1))
-    }
-
-    let steps = Int(((Self.lagSearch.upperBound - Self.lagSearch.lowerBound) / Self.lagStep).rounded())
-    let lags = (0...steps).map { Self.lagSearch.lowerBound + Double($0) * Self.lagStep }
-    var cache: [Int: Double?] = [:]
-    func score(_ index: Int) -> Double? {
-      if let cached = cache[index] { return cached }
-      let value = correlation(at: lags[index])
-      cache[index] = value
-      return value
-    }
-    // Every third step first: against targets with 3 and 4 s periods, |r| has
-    // one smooth peak in this range, so the best coarse step brackets it.
-    var lag: Double?
-    let coarse = stride(from: 0, to: lags.count, by: 3).compactMap { index in score(index).map { (index, $0) } }
-    if let coarseBest = coarse.max(by: { $0.1 < $1.1 })?.0 {
-      let near = max(coarseBest - 2, 0)...min(coarseBest + 2, lags.count - 1)
-      let best = near.compactMap { index in score(index).map { (index, $0) } }.max(by: { $0.1 < $1.1 })
-      if let (best, peak) = best, peak >= Self.minimumTrackingCorrelation,
-        best > 0, best < lags.count - 1,
-        let left = score(best - 1), let right = score(best + 1)
-      {
-        let curvature = left - 2 * peak + right
-        let offset = curvature < 0 ? min(max(0.5 * (left - right) / curvature, -0.5), 0.5) : 0
-        lag = lags[best] + offset * Self.lagStep
-      }
-    }
+    let lag = Self.lag(
+      gazeTimes: gazeTimes, gazeAxis: gazeAxis, targetTimes: targetTimes, targetValues: targetValues)
 
     // Gain: eye velocity in screen units over target velocity at the lag,
-    // saccade intervals removed. Needs the saccade-phase scale.
+    // saccade intervals removed. Needs a gaze-to-screen scale.
     var gain: Double?
     if let scale {
       let shift = lag ?? 0
@@ -513,7 +647,7 @@ struct OcularDetailedAnalyzer: Sendable {
           let after = Self.interpolate(targetTimes, targetValues, at: mid + h, cursor: &upper)
         else { continue }
         let targetVelocity = (after - before) / (2 * h)
-        let eyeVelocity = (horizontal ? track.intervalVX[k] : track.intervalVY[k]) / scale
+        let eyeVelocity = (horizontal ? track.intervalVX[k] : track.intervalVY[k]) / scale.value
         numerator += eyeVelocity * targetVelocity
         energy += targetVelocity * targetVelocity
         used += 1
@@ -526,14 +660,72 @@ struct OcularDetailedAnalyzer: Sendable {
     return OcularPursuitMetrics(
       coverage: coverage,
       gain: gain,
+      gainScaleSource: gain == nil ? nil : scale?.source,
       lagMilliseconds: lag.flatMap { Self.finite($0 * 1_000) },
       catchUpSaccadeCount: catchUps
     )
   }
 
+  /// The delay, in seconds, that best aligns `gazeAxis` with the target:
+  /// cross-correlation over `lagSearch`, refined by a parabola through the
+  /// best step and its neighbours. Positive means gaze trails the target. Nil
+  /// when gaze does not follow the target well enough to read a delay.
+  static func lag(
+    gazeTimes: [Double], gazeAxis: [Double], targetTimes: [Double], targetValues: [Double]
+  ) -> Double? {
+    func correlation(at lag: Double) -> Double? {
+      var n = 0.0, sg = 0.0, st = 0.0, sgg = 0.0, stt = 0.0, sgt = 0.0
+      var cursor = 0
+      for index in gazeTimes.indices {
+        guard let target = interpolate(targetTimes, targetValues, at: gazeTimes[index] - lag, cursor: &cursor)
+        else { continue }
+        let gaze = gazeAxis[index]
+        n += 1
+        sg += gaze
+        st += target
+        sgg += gaze * gaze
+        stt += target * target
+        sgt += gaze * target
+      }
+      guard n >= Double(minimumPhaseSamples) else { return nil }
+      let covariance = sgt - sg * st / n
+      let gazeEnergy = sgg - sg * sg / n
+      let targetEnergy = stt - st * st / n
+      guard gazeEnergy > 1e-12, targetEnergy > 1e-12 else { return nil }
+      return finite(min(abs(covariance) / sqrt(gazeEnergy * targetEnergy), 1))
+    }
+
+    let steps = Int(((lagSearch.upperBound - lagSearch.lowerBound) / lagStep).rounded())
+    let lags = (0...steps).map { lagSearch.lowerBound + Double($0) * lagStep }
+    var cache: [Int: Double?] = [:]
+    func score(_ index: Int) -> Double? {
+      if let cached = cache[index] { return cached }
+      let value = correlation(at: lags[index])
+      cache[index] = value
+      return value
+    }
+    // Every third step first: against targets with 3 and 4 s periods, |r| has
+    // one smooth peak in this range, so the best coarse step brackets it.
+    var lag: Double?
+    let coarse = stride(from: 0, to: lags.count, by: 3).compactMap { index in score(index).map { (index, $0) } }
+    if let coarseBest = coarse.max(by: { $0.1 < $1.1 })?.0 {
+      let near = max(coarseBest - 2, 0)...min(coarseBest + 2, lags.count - 1)
+      let best = near.compactMap { index in score(index).map { (index, $0) } }.max(by: { $0.1 < $1.1 })
+      if let (best, peak) = best, peak >= minimumTrackingCorrelation,
+        best > 0, best < lags.count - 1,
+        let left = score(best - 1), let right = score(best + 1)
+      {
+        let curvature = left - 2 * peak + right
+        let offset = curvature < 0 ? min(max(0.5 * (left - right) / curvature, -0.5), 0.5) : 0
+        lag = lags[best] + offset * lagStep
+      }
+    }
+    return lag
+  }
+
   // MARK: - Saccades
 
-  struct CalibrationPoint {
+  struct CalibrationPoint: Equatable, Sendable {
     let targetX: Double
     let targetY: Double
     let x: Double
@@ -652,6 +844,18 @@ struct OcularDetailedAnalyzer: Sendable {
       targets.append(0.5)
       gaze.append(value)
     }
+    return slope(targets: targets, gaze: gaze)
+  }
+
+  /// The same scale from follow-the-dot calibration's points alone
+  /// (`OcularCalibrationFitter`), under the same conditions.
+  static func slope(_ points: [CalibrationPoint], horizontal: Bool) -> Double? {
+    slope(
+      targets: points.map { horizontal ? $0.targetX : $0.targetY },
+      gaze: points.map { horizontal ? $0.x : $0.y })
+  }
+
+  static func slope(targets: [Double], gaze: [Double]) -> Double? {
     guard targets.count >= 3, (targets.max() ?? 0) - (targets.min() ?? 0) >= 0.3,
       let r = pearson(targets, gaze), abs(r) >= 0.7
     else { return nil }
@@ -705,6 +909,56 @@ struct OcularDetailedAnalyzer: Sendable {
     return OcularBinocularMetrics(
       leftRightCorrelation: correlations.isEmpty ? nil : Self.finite(Self.mean(correlations)),
       disagreementRMSDegrees: Self.finite(sqrt(max(spread, 0) / n) * Self.degreesPerGazeUnit)
+    )
+  }
+
+  // MARK: - Screen gaze (recorded only)
+
+  /// Where the head-free gaze landed, and how well it and the eye-in-head
+  /// gaze each followed the dot on the same samples. Reads no label but
+  /// `missing` and `eyesClosed`, and changes nothing else in the record.
+  private func screenGazeMetrics(
+    samples: [OcularSample], labels: [OcularSampleValidity]
+  ) -> OcularScreenGazeMetrics? {
+    let counted = zip(samples, labels)
+      .filter { $0.0.screenGazeValidity != nil && $0.1 != .missing && $0.1 != .eyesClosed }
+      .map(\.0)
+    guard !counted.isEmpty else { return nil }
+    let n = Double(counted.count)
+    func share(_ validity: ScreenGazeValidity) -> Double {
+      Double(counted.filter { $0.screenGazeValidity == validity }.count) / n
+    }
+
+    func following(_ phase: OcularPhase, horizontal: Bool) -> (screen: Double?, eyeInHead: Double?) {
+      guard let phaseStart = samples.first(where: { $0.phase == phase })?.timestamp else { return (nil, nil) }
+      let start = phaseStart + Self.pursuitSettlingSeconds
+      var targets: [Double] = []
+      var screen: [Double] = []
+      var eyeInHead: [Double] = []
+      for sample in counted where sample.phase == phase && sample.timestamp >= start {
+        guard let x = sample.screenGazeX, let y = sample.screenGazeY else { continue }
+        targets.append(horizontal ? sample.targetX : sample.targetY)
+        screen.append(horizontal ? x : y)
+        eyeInHead.append(
+          horizontal
+            ? (sample.leftGazeX + sample.rightGazeX) / 2 : (sample.leftGazeY + sample.rightGazeY) / 2)
+      }
+      guard targets.count >= Self.minimumPhaseSamples else { return (nil, nil) }
+      return (Self.pearson(targets, screen), Self.pearson(targets, eyeInHead).map(abs))
+    }
+    let horizontal = following(.horizontalPursuit, horizontal: true)
+    let vertical = following(.verticalPursuit, horizontal: false)
+
+    return OcularScreenGazeMetrics(
+      sampleCount: counted.count,
+      onScreenFraction: share(.onScreen),
+      offScreenFraction: share(.offScreen),
+      noIntersectionFraction: share(.noIntersection),
+      medianViewingDistanceMetres: Self.median(counted.compactMap(\.screenViewingDistanceMetres)),
+      horizontalScreenCorrelation: horizontal.screen,
+      verticalScreenCorrelation: vertical.screen,
+      horizontalEyeInHeadCorrelation: horizontal.eyeInHead,
+      verticalEyeInHeadCorrelation: vertical.eyeInHead
     )
   }
 

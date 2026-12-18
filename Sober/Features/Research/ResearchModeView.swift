@@ -7,6 +7,8 @@ struct ResearchModeView: View {
   @State private var exportURL: URL?
   @State private var preparingExport = false
   @State private var showingDeleteConfirmation = false
+  /// Lateral hold (exploratory). Off unless turned on here.
+  @AppStorage(LateralHoldSetting.key) private var lateralHoldEnabled = false
 
   var body: some View {
     NavigationStack {
@@ -23,6 +25,9 @@ struct ResearchModeView: View {
           baselineCard
           captureBenchmarkCard
           eyeMeasuresCard
+          calibratedGazeCard
+          lateralHoldCard
+          deviceQACard
           contextCard
           dataCard
 
@@ -189,6 +194,17 @@ struct ResearchModeView: View {
           benchmarkRow(
             "Closed / head moved / low confidence",
             "\(percent(metrics.validity.eyesClosed)) / \(percent(metrics.validity.headMoved)) / \(percent(metrics.validity.lowConfidence))")
+          noiseRows(metrics.noiseFloor)
+          if let screen = metrics.screenGaze {
+            benchmarkRow("Gaze on screen", percent(screen.onScreenFraction))
+            benchmarkRow("Viewing distance (median)", centimetres(screen.medianViewingDistanceMetres))
+          }
+          if let calibration = metrics.calibration {
+            benchmarkRow(
+              "Calibration points used", "\(calibration.pointsUsed) of \(calibration.pointsScheduled)")
+            benchmarkRow("Calibration residual (RMS)", degrees(calibration.residualRMSDegrees))
+            benchmarkRow("Calibration met its quality bar", calibration.passed ? "Yes" : "No")
+          }
           benchmarkRow("Fixation coverage", percent(metrics.coverage.fixation))
           benchmarkRow("Fixation spread (RMS)", degrees(metrics.fixation?.dispersionRMSDegrees))
           benchmarkRow("Longest steady fixation", milliseconds(metrics.fixation?.longestStableMilliseconds))
@@ -196,6 +212,16 @@ struct ResearchModeView: View {
           if metrics.coverage.horizontalPursuit != nil {
             pursuitRows("Side to side", metrics.coverage.horizontalPursuit, metrics.horizontalPursuit)
             pursuitRows("Up and down", metrics.coverage.verticalPursuit, metrics.verticalPursuit)
+            if let screen = metrics.screenGaze {
+              // Correlation with the dot, head-free screen gaze first. A
+              // negative screen value means a screen axis is backwards.
+              benchmarkRow(
+                "Side to side follows dot (screen / head-relative)",
+                "\(ratio(screen.horizontalScreenCorrelation)) / \(ratio(screen.horizontalEyeInHeadCorrelation))")
+              benchmarkRow(
+                "Up and down follows dot (screen / head-relative)",
+                "\(ratio(screen.verticalScreenCorrelation)) / \(ratio(screen.verticalEyeInHeadCorrelation))")
+            }
           }
           benchmarkRow("Jump coverage", percent(metrics.coverage.saccades))
           benchmarkRow("Jumps with a response", percent(metrics.saccades?.respondedFraction))
@@ -213,19 +239,180 @@ struct ResearchModeView: View {
     }
   }
 
+  /// Pursuit and fixation on calibrated, head-free gaze, with smoothness
+  /// risk v1 beside v2 (HANDOFF 2.6b). v2 is recorded only.
+  private var calibratedGazeCard: some View {
+    SoberCard {
+      VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Calibrated gaze (latest capture)")
+            .font(DSFont.headline)
+          Text(
+            "Engineering measures from calibrated gaze on the screen, in degrees. Recorded for research. The result uses smoothness risk v1 only; v2 and its weights are untested guesses."
+          )
+          .font(DSFont.footnote)
+          .foregroundStyle(Palette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        }
+
+        if let summary = latestEyeSummary {
+          benchmarkRow("Smoothness risk v1 (used in the result)", ratio(summary.smoothnessRisk))
+          benchmarkRow(
+            "Smoothness risk v2 (recorded only)", ratio(summary.detailed?.calibratedGaze?.smoothnessRiskV2))
+          if let gaze = summary.detailed?.calibratedGaze {
+            benchmarkRow("Viewing distance used", centimetres(gaze.viewingDistanceMetres))
+            noiseRows(gaze.noiseFloor)
+            benchmarkRow("Fixation area (BCEA)", squareDegrees(gaze.fixation?.bceaSquareDegrees))
+            benchmarkRow("Saccades during fixation", perSecond(gaze.fixation?.intrusiveSaccadesPerSecond))
+            if summary.protocolVariant == .full {
+              calibratedPursuitRows("Side to side", gaze.horizontalPursuit)
+              calibratedPursuitRows("Up and down", gaze.verticalPursuit)
+            }
+          } else {
+            Text("Not measured: this capture had no calibration that met its quality bar.")
+              .font(DSFont.footnote)
+              .foregroundStyle(Palette.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        } else {
+          Text("No eye-task capture has recorded these yet.")
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+        }
+      }
+    }
+  }
+
+  /// The way into Device QA (HANDOFF 2.6e).
+  private var deviceQACard: some View {
+    SoberCard {
+      NavigationLink {
+        DeviceQAView()
+      } label: {
+        HStack(alignment: .center, spacing: 12) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Device QA")
+              .font(DSFont.headline)
+              .foregroundStyle(Palette.textPrimary)
+            Text(
+              "Walk the real-iPhone checks one step at a time, with live readouts. Results are saved on this iPhone and added to the export."
+            )
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          Spacer(minLength: 8)
+          Image(systemName: "chevron.right")
+            .font(DSFont.footnoteStrong)
+            .foregroundStyle(Palette.textSecondary)
+            .accessibilityHidden(true)
+        }
+        .frame(minHeight: DSHit.minimum)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+    }
+  }
+
+  /// Lateral hold (exploratory): the toggle, off by default, and the latest
+  /// capture's measures (HANDOFF 2.6d). Recorded only, never scored.
+  private var lateralHoldCard: some View {
+    SoberCard {
+      VStack(alignment: .leading, spacing: 12) {
+        Toggle(isOn: $lateralHoldEnabled) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text(OcularLateralHoldSchedule.label)
+              .font(DSFont.headline)
+            Text("Adds 6 seconds after the eye task: the dot holds at the far left, then the far right, 3 seconds each.")
+              .font(DSFont.footnote)
+              .foregroundStyle(Palette.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .tint(Palette.primary)
+
+        Text(
+          "Recorded only. It is not scored and does not change the result. On a phone the dot sits only a few degrees to each side, so this is an engineering measure and is not comparable to any roadside or clinical test."
+        )
+        .font(DSFont.footnote)
+        .foregroundStyle(Palette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+
+        if let hold = latestEyeMeasures?.lateralHold {
+          benchmarkRow("Measured on", hold.gazeSource == .calibrated ? "Calibrated gaze" : "Eye-in-head angles")
+          benchmarkRow("Saccade threshold used", degreesPerSecond(hold.saccadeVelocityThreshold))
+          lateralHoldRows("Left", hold.left)
+          lateralHoldRows("Right", hold.right)
+        } else {
+          Text("The latest capture did not record a lateral hold.")
+            .font(DSFont.footnote)
+            .foregroundStyle(Palette.textSecondary)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func lateralHoldRows(_ name: String, _ side: OcularLateralHoldSide?) -> some View {
+    benchmarkRow("\(name) dot from centre", degrees(side?.eccentricityDegrees))
+    benchmarkRow("\(name) coverage", percent(side?.coverage))
+    benchmarkRow("\(name) saccades", count(side?.saccadeCount))
+    benchmarkRow("\(name) velocity reversals", count(side?.velocitySignReversals))
+    benchmarkRow("\(name) drift (RMS)", degrees(side?.driftRMSDegrees))
+  }
+
+  /// The capture's measured noise floor and what it lets the saccade detector
+  /// see (HANDOFF 2.6c). "Degraded" here is about these recorded measures
+  /// only; it does not change the capture's verdict or the result.
+  @ViewBuilder
+  private func noiseRows(_ floor: OcularNoiseFloor?) -> some View {
+    benchmarkRow("Gaze noise per frame (RMS)", degrees(floor?.positionRMSDegrees))
+    benchmarkRow("Gaze noise speed (RMS)", degreesPerSecond(floor?.velocityRMSDegreesPerSecond))
+    benchmarkRow("Saccade threshold used", degreesPerSecond(floor?.saccadeVelocityThreshold))
+    benchmarkRow("Smallest saccade it can see", degrees(floor?.smallestResolvableSaccadeDegrees))
+    benchmarkRow(
+      "Saccade measures",
+      floor.map { $0.resolvesSubDegreeSaccades ? "Usable" : "Degraded: too noisy" } ?? "Noise not measured")
+  }
+
+  @ViewBuilder
+  private func calibratedPursuitRows(_ name: String, _ pursuit: OcularCalibratedPursuitMetrics?) -> some View {
+    benchmarkRow("\(name) gain", ratio(pursuit?.gain))
+    benchmarkRow("\(name) lag", milliseconds(pursuit?.lagMilliseconds))
+    benchmarkRow("\(name) position error (RMS)", degrees(pursuit?.positionErrorRMSDegrees))
+    benchmarkRow("\(name) catch-up saccades", perSecond(pursuit?.catchUpSaccadesPerSecond))
+    benchmarkRow("\(name) time in smooth pursuit", percent(pursuit?.smoothPursuitFraction))
+  }
+
   @ViewBuilder
   private func pursuitRows(_ name: String, _ coverage: Double?, _ pursuit: OcularPursuitMetrics?) -> some View {
     benchmarkRow("\(name) coverage", percent(coverage))
     benchmarkRow("\(name) gain", ratio(pursuit?.gain))
+    benchmarkRow("\(name) gain scale from", scaleSource(pursuit?.gainScaleSource))
     benchmarkRow("\(name) lag", milliseconds(pursuit?.lagMilliseconds))
     benchmarkRow("\(name) catch-up saccades", count(pursuit?.catchUpSaccadeCount))
   }
 
-  private var latestEyeMeasures: OcularDetailedMetrics? {
+  private var latestEyeMeasures: OcularDetailedMetrics? { latestEyeSummary?.detailed }
+
+  private var latestEyeSummary: GazeCaptureSummary? {
     model.researchSessions
       .filter { $0.ocularSummary?.detailed != nil }
       .max { $0.startedAt < $1.startedAt }?
-      .ocularSummary?.detailed
+      .ocularSummary
+  }
+
+  private func squareDegrees(_ value: Double?) -> String {
+    value.map { String(format: "%.2f deg²", $0) } ?? "Not measured"
+  }
+
+  private func degreesPerSecond(_ value: Double?) -> String {
+    value.map { String(format: "%.0f°/s", $0) } ?? "Not measured"
+  }
+
+  private func perSecond(_ value: Double?) -> String {
+    value.map { String(format: "%.1f per s", $0) } ?? "Not measured"
   }
 
   private func percent(_ value: Double?) -> String {
@@ -238,6 +425,18 @@ struct ResearchModeView: View {
 
   private func ratio(_ value: Double?) -> String {
     value.map { String(format: "%.2f", $0) } ?? "Not measured"
+  }
+
+  private func scaleSource(_ source: OcularGainScaleSource?) -> String {
+    switch source {
+    case .calibration: "Calibration"
+    case .saccadePhase: "Jump phase"
+    case nil: "Not measured"
+    }
+  }
+
+  private func centimetres(_ metres: Double?) -> String {
+    metres.map { "\(Int(($0 * 100).rounded())) cm" } ?? "Not measured"
   }
 
   private func count(_ value: Int?) -> String {
